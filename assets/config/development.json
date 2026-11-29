@@ -1,0 +1,10 @@
+{
+  "propertyClusterThreshold": 20,
+  "schoolClusterThreshold": 10,
+  "marketCards": [
+    {"type": "presets", "layout": "chips", "order": 0, "visible": true},
+    {"type": "properties", "layout": "featured", "order": 1, "visible": true},
+    {"type": "agent", "layout": "banner", "order": 2, "visible": true},
+    {"type": "schools", "layout": "banner", "order": 3, "visible": true}
+  ]
+}

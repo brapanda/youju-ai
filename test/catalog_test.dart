@@ -21,12 +21,19 @@ void main() {
     });
 
     test('missing matches return no records rather than the full catalog', () {
-      expect(const SearchFilter(query: 'no-such-address').apply(demoProperties), isEmpty);
+      expect(
+        const SearchFilter(query: 'no-such-address').apply(demoProperties),
+        isEmpty,
+      );
       expect(const SearchFilter(minBeds: 5).apply(demoProperties), isEmpty);
     });
 
     test('price upper bound and minimum bedrooms include equality', () {
-      const filter = SearchFilter(kind: ListingKind.sale, minBeds: 3, maxPrice: 799000);
+      const filter = SearchFilter(
+        kind: ListingKind.sale,
+        minBeds: 3,
+        maxPrice: 799000,
+      );
       expect(filter.apply(demoProperties).map((p) => p.id), ['demo-1']);
     });
 

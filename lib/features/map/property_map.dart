@@ -1,472 +1,451 @@
-import 'dart:async';
-import 'dart:convert';
 import 'dart:math' as math;
-
+import 'dart:ui' as ui;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:mapbox_maps_flutter/mapbox_maps_flutter.dart' as mb;
-
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 import '../../core/catalog.dart';
-import '../../core/theme.dart';
+import '../../data/app_state.dart';
+import '../../data/models.dart';
+import '../../ui.dart';
 
-/// UI prototype. The catalog and positions remain synthetic even with Mapbox.
+// Clustering is a presentation concern, never a replacement for API spatial queries.
+class MapPoint<T> {
+  const MapPoint(this.id, this.lat, this.lng, this.value);
+  final String id;
+  final double lat, lng;
+  final T value;
+}
+
+List<List<MapPoint<T>>> clusterPoints<T>(
+  List<MapPoint<T>> points,
+  double zoom,
+) {
+  final groups = <String, List<MapPoint<T>>>{};
+  final scale = 256 * math.pow(2, zoom);
+  for (final p in points) {
+    final sinLat = math.sin(p.lat.clamp(-85, 85) * math.pi / 180);
+    final x = (p.lng + 180) / 360 * scale;
+    final y =
+        (.5 - math.log((1 + sinLat) / (1 - sinLat)) / (4 * math.pi)) * scale;
+    final key = '${(x / 72).floor()}:${(y / 72).floor()}';
+    groups.putIfAbsent(key, () => []).add(p);
+  }
+  return groups.values.toList();
+}
+
 class PropertyMap extends StatefulWidget {
   const PropertyMap({
     super.key,
     required this.properties,
+    required this.query,
+    required this.config,
+    required this.state,
+    required this.schools,
     required this.onOpen,
-    required this.favorites,
-    required this.onFavorite,
-    required this.onFilter,
+    required this.onSchoolProperties,
   });
-
   final List<Property> properties;
+  final Query query;
+  final AppConfig config;
+  final AppState state;
+  final bool schools;
   final ValueChanged<Property> onOpen;
-  final Set<String> favorites;
-  final ValueChanged<Property> onFavorite;
-  final VoidCallback onFilter;
-
+  final ValueChanged<School> onSchoolProperties;
   @override
   State<PropertyMap> createState() => _PropertyMapState();
 }
 
 class _PropertyMapState extends State<PropertyMap> {
-  static const _token = String.fromEnvironment('MAPBOX_ACCESS_TOKEN');
-  static const _sourceId = 'youju-demo-properties';
-  static const _layerId = 'youju-demo-points';
-  mb.MapboxMap? _map;
-  Property? _selected;
-  List<Property>? _inBounds;
-  Timer? _idleDebounce;
-  String? _error;
-  bool _listMode = false;
-  bool _mapReady = false;
-  bool _styleReady = false;
-  bool? _lastDark;
-  int _boundsRevision = 0;
-  double _zoom = 10;
-
-  List<Property> get _results => _inBounds ?? widget.properties;
-
+  GoogleMapController? controller;
+  List<School> schools = [];
+  Set<Marker> markers = {};
+  School? boundary;
+  Property? selected;
+  String? schoolError;
+  bool schoolLoading = false;
+  double zoom = 11;
+  int generation = 0;
+  static const enabled = bool.fromEnvironment('GOOGLE_MAPS_ENABLED');
+  static const maxZoom = 21.0;
+  bool get native =>
+      !kIsWeb &&
+      (defaultTargetPlatform == TargetPlatform.android ||
+          defaultTargetPlatform == TargetPlatform.iOS);
   @override
   void initState() {
     super.initState();
-    if (_token.isNotEmpty) mb.MapboxOptions.setAccessToken(_token);
-    _selected = widget.properties.firstOrNull;
+    loadSchools();
+    rebuildMarkers();
+  }
+
+  Future<void> loadSchools() async {
+    setState(() {
+      schoolLoading = true;
+      schoolError = null;
+    });
+    try {
+      final list = await widget.state.repository.schools();
+      if (mounted) {
+        setState(() {
+          schools = list;
+          schoolLoading = false;
+        });
+        rebuildMarkers();
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          schoolLoading = false;
+          schoolError = e.toString();
+        });
+      }
+    }
   }
 
   @override
   void didUpdateWidget(covariant PropertyMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!_sameIds(oldWidget.properties, widget.properties)) {
-      _idleDebounce?.cancel();
-      _boundsRevision++; // Invalidate results before awaiting a source update.
-      _inBounds = null;
-      _selected = widget.properties
-          .where((p) => p.id == _selected?.id)
-          .firstOrNull ?? widget.properties.firstOrNull;
-      if (_styleReady) unawaited(_refreshSource());
+    if (!widget.properties.any((p) => p.id == selected?.id)) {
+      selected = null;
     }
-  }
-
-  bool _sameIds(List<Property> a, List<Property> b) =>
-      a.length == b.length && a.asMap().entries.every((e) => e.value.id == b[e.key].id);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final dark = context.isDark;
-    if (_lastDark != null && _lastDark != dark && _map != null) {
-      _styleReady = false;
-      unawaited(_changeStyle(dark));
+    if (oldWidget.schools != widget.schools) {
+      selected = null;
+      boundary = null;
     }
-    _lastDark = dark;
-  }
-
-  Future<void> _changeStyle(bool dark) async {
-    try {
-      await _map?.setStyleURI(dark ? mb.MapboxStyles.DARK : mb.MapboxStyles.LIGHT);
-    } catch (_) {
-      _showError();
+    if (oldWidget.properties != widget.properties ||
+        oldWidget.schools != widget.schools) {
+      rebuildMarkers();
     }
-  }
-
-  Map<String, Object> get _geojson => {
-    'type': 'FeatureCollection',
-    'features': widget.properties.asMap().entries.map((entry) {
-      final p = entry.value;
-      return {
-        'type': 'Feature',
-        'id': entry.key,
-        'properties': {'listingId': p.id},
-        'geometry': {'type': 'Point', 'coordinates': [p.longitude, p.latitude]},
-      };
-    }).toList(),
-  };
-
-  Future<void> _onCreated(mb.MapboxMap map) async {
-    _map = map;
-    try {
-      // Keep legal ornaments above the selected-property preview.
-      await map.logo.updateSettings(mb.LogoSettings(marginBottom: 176));
-      await map.attribution.updateSettings(mb.AttributionSettings(marginBottom: 176));
-      map.addInteraction(mb.TapInteraction(
-        mb.FeaturesetDescriptor(layerId: _layerId),
-        (feature, _) {
-          final id = feature.properties['listingId'];
-          final p = widget.properties.where((p) => p.id == id).firstOrNull;
-          if (mounted && p != null) setState(() => _selected = p);
-        },
-        radius: 20,
-      ), interactionID: 'youju-property-tap');
-    } catch (_) {
-      _showError();
-    }
-  }
-
-  Future<void> _onStyleLoaded(mb.StyleLoadedEventData _) async {
-    final map = _map;
-    if (map == null) return;
-    try {
-      await map.addSource(mb.GeoJsonSource(id: _sourceId, data: jsonEncode(_geojson)));
-      await map.addLayer(mb.CircleLayer(
-        id: _layerId,
-        sourceId: _sourceId,
-        circleColor: mint.toARGB32(),
-        circleRadius: 11,
-        circleStrokeColor: Colors.white.toARGB32(),
-        circleStrokeWidth: 3,
-      ));
-      _styleReady = true;
-      if (mounted) setState(() { _mapReady = true; _error = null; });
-      _scheduleBounds();
-    } catch (_) {
-      _showError();
-    }
-  }
-
-  Future<void> _refreshSource() async {
-    try {
-      await _map?.setStyleSourceProperty(_sourceId, 'data', jsonEncode(_geojson));
-      _scheduleBounds();
-    } catch (_) {
-      _showError();
-    }
-  }
-
-  void _scheduleBounds() {
-    _idleDebounce?.cancel();
-    final revision = ++_boundsRevision;
-    _idleDebounce = Timer(const Duration(milliseconds: 300), () async {
-      final map = _map;
-      if (map == null || !_styleReady) return;
-      try {
-        final state = await map.getCameraState();
-        final bounds = await map.coordinateBoundsForCamera(mb.CameraOptions(
-          center: state.center, zoom: state.zoom, pitch: state.pitch,
-          bearing: state.bearing, padding: state.padding,
-        ));
-        if (!mounted || revision != _boundsRevision) return;
-        final west = bounds.southwest.coordinates.lng.toDouble();
-        final east = bounds.northeast.coordinates.lng.toDouble();
-        final south = bounds.southwest.coordinates.lat.toDouble();
-        final north = bounds.northeast.coordinates.lat.toDouble();
-        final visible = widget.properties.where((p) {
-          final withinLongitude = west <= east
-              ? p.longitude >= west && p.longitude <= east
-              : p.longitude >= west || p.longitude <= east;
-          return withinLongitude && p.latitude >= south && p.latitude <= north;
-        }).toList();
-        setState(() {
-          _zoom = state.zoom;
-          _inBounds = visible;
-          if (!visible.any((p) => p.id == _selected?.id)) _selected = visible.firstOrNull;
-        });
-      } catch (_) {
-        // Keep existing results rather than fabricating new camera bounds.
-        if (mounted) setState(() => _error = '地图范围读取失败，可切换列表浏览');
-      }
-    });
-  }
-
-  void _showError() {
-    if (mounted) setState(() => _error = 'Mapbox 暂时无法连接，请检查 token 与网络；可切换列表浏览。');
-  }
-
-  Future<void> _zoomBy(double delta) async {
-    final map = _map;
-    if (map == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-        content: Text('示意地图不提供真实缩放；连接 Mapbox 后可缩放与拖动。'),
-      ));
-      return;
-    }
-    try {
-      await map.easeTo(mb.CameraOptions(zoom: (_zoom + delta).clamp(2, 19).toDouble()),
-          mb.MapAnimationOptions(duration: 300));
-    } catch (_) { _showError(); }
-  }
-
-  Future<void> _resetCamera() async {
-    if (_map == null) {
-      setState(() => _selected = widget.properties.firstOrNull);
-      return;
-    }
-    try {
-      await _map?.flyTo(mb.CameraOptions(
-        center: mb.Point(coordinates: mb.Position(-79.34, 43.77)), zoom: 9.5,
-      ), mb.MapAnimationOptions(duration: 700));
-    } catch (_) { _showError(); }
   }
 
   @override
   void dispose() {
-    _idleDebounce?.cancel();
-    _boundsRevision++;
-    // MapWidget owns the map controller. Removing our own interaction releases
-    // the callback immediately; platform-view disposal releases the map itself.
-    _map?.removeInteraction('youju-property-tap');
-    _map = null;
+    generation++;
+    controller?.dispose();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    return LayoutBuilder(builder: (context, constraints) {
-      final narrow = constraints.maxWidth < 350;
-      return Column(children: [
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 12, 16, 8),
-        child: Row(children: [
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(narrow ? 'EXPLORE WITH YOUJU' : 'EXPLORE YOUR NEIGHBOURHOOD', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 9, letterSpacing: 1.6, color: colors.primary, fontWeight: FontWeight.w700)),
-            const SizedBox(height: 5),
-            Text(narrow ? '地图找房' : '让地图，带你找到家', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: narrow ? 21 : 23, fontWeight: FontWeight.w700)),
-          ])),
-          IconButton(onPressed: widget.onFilter, tooltip: '筛选房源', icon: const Icon(Icons.tune_rounded)),
-        ]),
+  Future<BitmapDescriptor> icon(String text, {bool active = false}) async {
+    final painter = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          color: active ? Colors.white : Colors.black,
+          fontWeight: FontWeight.w700,
+          fontSize: 14,
+        ),
       ),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-        child: Row(children: [
-          Expanded(child: Text(narrow ? '${_results.length} 套演示房源' : '${_results.length} 套演示房源 · 多伦多及周边', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: colors.onSurfaceVariant))),
-          SegmentedButton<bool>(
-            showSelectedIcon: false,
-            style: const ButtonStyle(visualDensity: VisualDensity.compact),
-            segments: [
-              ButtonSegment(value: false, icon: const Icon(Icons.map_outlined, size: 16), label: narrow ? null : const Text('地图'), tooltip: '地图'),
-              ButtonSegment(value: true, icon: const Icon(Icons.view_list_outlined, size: 16), label: narrow ? null : const Text('列表'), tooltip: '列表'),
-            ], selected: {_listMode}, onSelectionChanged: (v) => setState(() => _listMode = v.first),
-          ),
-        ]),
-      ),
-      Expanded(child: IndexedStack(index: _listMode ? 1 : 0, children: [_buildMap(context), _buildList(context)])),
-    ]);
-    });
-  }
-
-  Widget _buildList(BuildContext context) {
-    if (_results.isEmpty) return _empty(context);
-    final sorted = [..._results]..sort((a, b) {
-      final kindOrder = a.kind.index.compareTo(b.kind.index);
-      return kindOrder == 0 ? a.price.compareTo(b.price) : kindOrder;
-    });
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-      itemCount: sorted.length + 1,
-      separatorBuilder: (_, _) => const SizedBox(height: 12),
-      itemBuilder: (_, i) => i == 0
-          ? Text('出售／出租分组 · 组内价格由低到高 · 演示数据', style: TextStyle(color: context.colors.onSurfaceVariant, fontSize: 11))
-          : _PropertyPreview(property: sorted[i - 1], onOpen: widget.onOpen,
-              favorite: widget.favorites.contains(sorted[i - 1].id), onFavorite: widget.onFavorite),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final width = painter.width + 28, height = 36.0;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder)
+      ..scale(2)
+      ..drawRRect(
+        RRect.fromRectAndRadius(
+          Rect.fromLTWH(0, 0, width, height),
+          const Radius.circular(18),
+        ),
+        Paint()..color = active ? const Color(0xFF10A37F) : Colors.white,
+      );
+    painter.paint(canvas, const Offset(14, 8));
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(width.ceil() * 2, 72);
+    final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+    image.dispose();
+    picture.dispose();
+    painter.dispose();
+    return BitmapDescriptor.bytes(
+      bytes!.buffer.asUint8List(),
+      width: width,
+      height: height,
     );
   }
 
-  Widget _buildMap(BuildContext context) {
-    final dark = context.isDark;
-    final colors = context.colors;
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
-      child: ClipRRect(borderRadius: BorderRadius.circular(28), child: LayoutBuilder(builder: (context, bounds) {
-        final short = bounds.maxHeight < 350;
-        return Stack(children: [
-        Positioned.fill(child: _token.isEmpty
-            ? _SchematicMap(properties: widget.properties, selected: _selected,
-                onSelect: (p) => setState(() => _selected = p), dark: dark)
-            : mb.MapWidget(
-                key: const ValueKey('youju-mapbox'),
-                styleUri: dark ? mb.MapboxStyles.DARK : mb.MapboxStyles.LIGHT,
-                viewport: mb.CameraViewportState(
-                  center: mb.Point(coordinates: mb.Position(-79.34, 43.77)), zoom: 9.5,
-                ),
-                onMapCreated: _onCreated,
-                onStyleLoadedListener: _onStyleLoaded,
-                onMapIdleListener: (_) => _scheduleBounds(),
-                onMapLoadErrorListener: (_) => _showError(),
-              )),
-        Positioned(top: 16, left: 14, right: 14,
-          child: Align(alignment: Alignment.topLeft, child: DecoratedBox(
-            decoration: BoxDecoration(color: colors.surface.withValues(alpha: .95), borderRadius: BorderRadius.circular(14)),
-            child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-              child: Text(_token.isEmpty ? '示意地图 · 非实际地理定位' : 'Mapbox 地图 · 房源坐标为演示', style: TextStyle(color: colors.onSurfaceVariant, fontSize: 10)),
+  Future<void> rebuildMarkers() async {
+    if (!enabled || !native) return;
+    final request = ++generation;
+    final next = <Marker>{};
+    if (widget.schools) {
+      for (final group in clusterPoints(
+        schools.map((s) => MapPoint(s.id, s.lat, s.lng, s)).toList(),
+        zoom,
+      )) {
+        final single = group.length == 1;
+        next.add(
+          Marker(
+            markerId: MarkerId('school-${group.first.id}'),
+            position: center(group),
+            icon: await icon(
+              single ? '#${group.first.value.rank}' : '${group.length} 所',
             ),
-          )),
-        ),
-        if (_token.isNotEmpty && !_mapReady && _error == null)
-          const Center(child: CircularProgressIndicator()),
-        if (_error != null) Positioned(top: 64, left: 14, right: 14,
-          child: Material(color: colors.errorContainer, borderRadius: BorderRadius.circular(12),
-            child: Padding(padding: const EdgeInsets.all(12), child: Text(_error!, style: TextStyle(fontSize: 11, color: colors.onErrorContainer))),
-          )),
-        Positioned(right: 14, top: short ? 54 : 112, child: Flex(
-          direction: short ? Axis.horizontal : Axis.vertical,
-          mainAxisSize: MainAxisSize.min,
+            onTap: () {
+              if (single) {
+                setState(() => boundary = group.first.value);
+                schoolCards(group.map((e) => e.value).toList());
+              } else if (group.length > widget.config.schoolThreshold &&
+                  zoom < maxZoom) {
+                zoomIn(center(group));
+              } else {
+                schoolCards(group.map((e) => e.value).toList());
+              }
+            },
+          ),
+        );
+      }
+    } else {
+      for (final group in clusterPoints(
+        widget.properties
+            .map((p) => MapPoint(p.id, p.latitude, p.longitude, p))
+            .toList(),
+        zoom,
+      )) {
+        final p = group.first.value;
+        next.add(
+          Marker(
+            markerId: MarkerId('property-${group.first.id}'),
+            position: center(group),
+            icon: await icon(
+              group.length > 1
+                  ? '${group.length} 套'
+                  : p.locked
+                  ? '登录查看'
+                  : p.formattedPrice,
+              active: group.length == 1 && selected?.id == p.id,
+            ),
+            onTap: () {
+              if (group.length == 1) {
+                setState(() {
+                  selected = p;
+                });
+                rebuildMarkers();
+              } else if (group.length > widget.config.propertyThreshold &&
+                  zoom < maxZoom) {
+                zoomIn(center(group));
+              } else {
+                propertyList(group.map((e) => e.value).toList());
+              }
+            },
+          ),
+        );
+      }
+    }
+    if (mounted && request == generation) setState(() => markers = next);
+  }
+
+  LatLng center<T>(List<MapPoint<T>> group) => LatLng(
+    group.fold<double>(0, (v, p) => v + p.lat) / group.length,
+    group.fold<double>(0, (v, p) => v + p.lng) / group.length,
+  );
+  void zoomIn(LatLng position) {
+    zoom = math.min(maxZoom, zoom + 2);
+    controller?.animateCamera(CameraUpdate.newLatLngZoom(position, zoom));
+  }
+
+  void propertyList(List<Property> list) {
+    final sorted = [...list]
+      ..sort(
+        (a, b) => a.locked
+            ? 1
+            : b.locked
+            ? -1
+            : a.price.compareTo(b.price),
+      );
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => DraggableScrollableSheet(
+        expand: false,
+        initialChildSize: .5,
+        minChildSize: .25,
+        maxChildSize: .9,
+        builder: (_, scroll) => ListView(
+          controller: scroll,
           children: [
-            _MapButton(icon: Icons.add, label: '放大地图', onTap: () => _zoomBy(1), compact: short),
-            SizedBox(width: short ? 6 : 0, height: short ? 0 : 6),
-            _MapButton(icon: Icons.remove, label: '缩小地图', onTap: () => _zoomBy(-1), compact: short),
-            SizedBox(width: short ? 6 : 0, height: short ? 0 : 12),
-            _MapButton(icon: Icons.center_focus_strong_outlined, label: '回到默认范围', onTap: _resetCamera, compact: short),
+            ListTile(
+              title: Text('${sorted.length} 套房源'),
+              subtitle: const Text('向上拖动浏览 · 价格低到高'),
+            ),
+            ...sorted.map(
+              (p) => ListTile(
+                leading: const Icon(Icons.home_outlined),
+                title: Text(p.locked ? '受限房源' : p.formattedPrice),
+                subtitle: Text(p.locked ? '登录后查看' : p.address),
+                trailing: FavoriteButton(property: p, state: widget.state),
+                onTap: () {
+                  Navigator.pop(context);
+                  widget.onOpen(p);
+                },
+              ),
+            ),
           ],
-        )),
-        if (_selected != null) Positioned(left: 12, right: 12, bottom: 12,
-          child: _PropertyPreview(property: _selected!, onOpen: widget.onOpen,
-              favorite: widget.favorites.contains(_selected!.id), onFavorite: widget.onFavorite),
         ),
-        if (_results.isEmpty) Positioned(left: 24, right: 24, bottom: 20,
-          child: Material(color: colors.surface, borderRadius: BorderRadius.circular(20), child: _empty(context)),
-        ),
-      ]);
-      })),
+      ),
     );
   }
 
-  Widget _empty(BuildContext context) => Padding(
-    padding: const EdgeInsets.all(24),
-    child: Column(mainAxisSize: MainAxisSize.min, children: [
-      Icon(Icons.travel_explore, color: context.colors.primary, size: 30),
-      const SizedBox(height: 10),
-      const Text('这个范围暂无匹配房源'),
-      const SizedBox(height: 4),
-      Text('调整筛选或移动地图，继续发现。', style: TextStyle(fontSize: 12, color: context.colors.onSurfaceVariant)),
-      TextButton(onPressed: widget.onFilter, child: const Text('调整筛选')),
-    ]),
+  void schoolCards(List<School> list) => showModalBottomSheet<void>(
+    context: context,
+    isScrollControlled: true,
+    useSafeArea: true,
+    builder: (sheetContext) => DraggableScrollableSheet(
+      expand: false,
+      builder: (_, scroll) => ListView(
+        controller: scroll,
+        children: [
+          const ListTile(title: Text('学校')),
+          ...list.map(
+            (s) => Padding(
+              padding: const EdgeInsets.all(16),
+              child: Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(16),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(s.name, style: const TextStyle(fontSize: 20)),
+                      Text('排名 #${s.rank} · 成绩 ${s.score}'),
+                      Wrap(
+                        spacing: 10,
+                        children: [
+                          TextButton(
+                            onPressed: () {
+                              setState(() => boundary = s);
+                              Navigator.pop(sheetContext);
+                              controller?.animateCamera(
+                                CameraUpdate.newLatLngZoom(
+                                  LatLng(s.lat, s.lng),
+                                  14,
+                                ),
+                              );
+                            },
+                            child: const Text('显示边界'),
+                          ),
+                          TextButton(
+                            onPressed: () {
+                              Navigator.pop(sheetContext);
+                              widget.onSchoolProperties(s);
+                            },
+                            child: const Text('学区房源'),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    ),
   );
-}
-
-class _MapButton extends StatelessWidget {
-  const _MapButton({required this.icon, required this.label, required this.onTap, this.compact = false});
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool compact;
   @override
-  Widget build(BuildContext context) => Material(
-    color: context.colors.surface, borderRadius: BorderRadius.circular(15), elevation: 2,
-    child: IconButton(onPressed: onTap, tooltip: label, constraints: compact ? const BoxConstraints.tightFor(width: 40, height: 40) : null, icon: Icon(icon, size: 20)),
-  );
-}
-
-class _PropertyPreview extends StatelessWidget {
-  const _PropertyPreview({required this.property, required this.onOpen, required this.favorite, required this.onFavorite});
-  final Property property;
-  final ValueChanged<Property> onOpen, onFavorite;
-  final bool favorite;
-  @override
-  Widget build(BuildContext context) => Material(
-    color: context.colors.surface, borderRadius: BorderRadius.circular(22), elevation: 4,
-    shadowColor: Colors.black.withValues(alpha: .12), clipBehavior: Clip.antiAlias,
-    child: InkWell(onTap: () => onOpen(property), child: Padding(
-      padding: const EdgeInsets.all(10), child: Row(children: [
-        ClipRRect(borderRadius: BorderRadius.circular(15), child: Image.asset(property.image, width: 76, height: 96, fit: BoxFit.cover)),
-        const SizedBox(width: 10),
-        Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-          Text(property.tag, style: TextStyle(fontSize: 10, color: context.colors.primary, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 3),
-          FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(property.formattedPrice, maxLines: 1, style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800))),
-          const SizedBox(height: 3),
-          Text(property.address, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 3),
-          Text('${property.beds} 卧 · ${property.baths} 卫 · ${property.sqft} sqft', style: TextStyle(fontSize: 11, color: context.colors.onSurfaceVariant)),
-          const SizedBox(height: 3),
-          Text('演示数据', style: TextStyle(fontSize: 9, color: context.colors.onSurfaceVariant)),
-        ])),
-        IconButton(tooltip: favorite ? '取消收藏' : '收藏房源', onPressed: () => onFavorite(property),
-          icon: Icon(favorite ? Icons.favorite : Icons.favorite_border, color: favorite ? mint : context.colors.onSurfaceVariant, size: 21)),
-      ]),
-    )),
-  );
-}
-
-class _SchematicMap extends StatelessWidget {
-  const _SchematicMap({required this.properties, required this.selected, required this.onSelect, required this.dark});
-  final List<Property> properties;
-  final Property? selected;
-  final ValueChanged<Property> onSelect;
-  final bool dark;
-  static const _positions = [Offset(.64, .29), Offset(.40, .40), Offset(.28, .68), Offset(.47, .77), Offset(.20, .25), Offset(.74, .51)];
-
-  int _positionIndex(Property p) {
-    final index = demoProperties.indexWhere((d) => d.id == p.id);
-    return index < 0 ? 0 : index % _positions.length;
-  }
-
-  @override
-  Widget build(BuildContext context) => LayoutBuilder(builder: (context, bounds) => Stack(children: [
-    Positioned.fill(child: CustomPaint(painter: _MapPainter(dark))),
-    for (final p in properties)
-      Positioned(
-        left: _positions[_positionIndex(p)].dx * (bounds.maxWidth - 88),
-        top: 84 + _positions[_positionIndex(p)].dy * math.max(20, bounds.maxHeight - 84 - 180),
-        child: Semantics(button: true, label: '${p.address} ${p.formattedPrice}',
-          child: Material(color: selected?.id == p.id ? mint : context.colors.surface,
-            elevation: selected?.id == p.id ? 5 : 1,
-            borderRadius: BorderRadius.circular(24),
-            child: InkWell(borderRadius: BorderRadius.circular(24), onTap: () => onSelect(p),
-              child: Padding(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-                child: Text(p.kind == ListingKind.rent ? '\$${p.price}' : '\$${(p.price / 1000).round()}K',
-                  style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: selected?.id == p.id ? const Color(0xFF073A28) : context.colors.onSurface))),
+  Widget build(BuildContext context) => Stack(
+    children: [
+      if (enabled && native)
+        Positioned.fill(
+          child: GoogleMap(
+            initialCameraPosition: CameraPosition(
+              target: LatLng(
+                widget.query.latitude ?? 43.6532,
+                widget.query.longitude ?? -79.3832,
+              ),
+              zoom: zoom,
+            ),
+            minMaxZoomPreference: const MinMaxZoomPreference(3, maxZoom),
+            markers: markers,
+            polygons: boundary == null
+                ? {}
+                : {
+                    Polygon(
+                      polygonId: PolygonId(boundary!.id),
+                      points: boundary!.boundary
+                          .map((p) => LatLng(p.$1, p.$2))
+                          .toList(),
+                      fillColor: const Color(0x3310A37F),
+                      strokeColor: const Color(0xFF10A37F),
+                      strokeWidth: 2,
+                    ),
+                  },
+            onMapCreated: (c) {
+              controller = c;
+            },
+            onCameraMove: (p) {
+              zoom = p.zoom;
+            },
+            onCameraIdle: rebuildMarkers,
+            myLocationButtonEnabled: false,
+            zoomControlsEnabled: false,
+          ),
+        )
+      else
+        Positioned.fill(
+          child: ColoredBox(
+            color: Theme.of(context).colorScheme.surfaceContainerLow,
+            child: StateMessage(
+              title: 'Google Maps 尚未启用',
+              detail:
+                  '请配置 Android/iOS Maps SDK Key，再启用 GOOGLE_MAPS_ENABLED。\n当前没有展示伪造的地图。',
             ),
           ),
         ),
+      Positioned(
+        top: 12,
+        left: 12,
+        right: 12,
+        child: Wrap(
+          spacing: 8,
+          children: [
+            ActionChip(
+              label: Text(
+                widget.schools ? '学校列表' : '房源列表 (${widget.properties.length})',
+              ),
+              onPressed: () => widget.schools
+                  ? schoolCards(schools)
+                  : propertyList(widget.properties),
+            ),
+            if (boundary != null)
+              ActionChip(
+                label: const Text('清除边界'),
+                onPressed: () => setState(() => boundary = null),
+              ),
+          ],
+        ),
       ),
-  ]));
-}
-
-class _MapPainter extends CustomPainter {
-  _MapPainter(this.dark);
-  final bool dark;
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width, h = size.height;
-    canvas.drawRect(Offset.zero & size, Paint()..color = dark ? const Color(0xFF1A2B23) : const Color(0xFFE9EDE2));
-    final park = Paint()..color = dark ? const Color(0xFF243F2E) : const Color(0xFFD5E5CD);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .06, h * .16, w * .27, h * .22), const Radius.circular(40)), park);
-    canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(w * .68, h * .43, w * .35, h * .25), const Radius.circular(55)), park);
-    final lake = Path()..moveTo(0, h * .86)..cubicTo(w * .25, h * .70, w * .5, h * .85, w, h * .71)..lineTo(w, h)..lineTo(0, h)..close();
-    canvas.drawPath(lake, Paint()..color = dark ? const Color(0xFF1F3C3E) : const Color(0xFFD3E5E9));
-    final road = Paint()..color = dark ? const Color(0xFF35473B) : const Color(0xFFF9FAF4)..strokeWidth = 6..style = PaintingStyle.stroke;
-    for (var i = -2; i < 10; i++) {
-      final x = i * w / 6;
-      canvas.drawLine(Offset(x, -10), Offset(x + w * .22, h), road);
-    }
-    for (var i = 1; i < 11; i++) {
-      final y = i * h / 11;
-      canvas.drawLine(Offset(-10, y + h * .08), Offset(w + 10, y - h * .04), road);
-    }
-    final highway = Path()..moveTo(-20, h * .52)..cubicTo(w * .3, h * .65, w * .55, h * .30, w + 20, h * .36);
-    canvas.drawPath(highway, Paint()..color = dark ? const Color(0xFF61774D) : const Color(0xFFDFCF9F)..strokeWidth = 10..style = PaintingStyle.stroke);
-    canvas.drawPath(highway, Paint()..color = dark ? const Color(0xFF344933) : const Color(0xFFFFF7DD)..strokeWidth = 5..style = PaintingStyle.stroke);
-    void label(String text, double x, double y, {double fontSize = 11, double spacing = 1}) {
-      final painter = TextPainter(text: TextSpan(text: text, style: TextStyle(fontSize: fontSize, letterSpacing: spacing, color: dark ? const Color(0xFF8AA091) : const Color(0xFF8D9E8B), fontWeight: FontWeight.w500)), textDirection: TextDirection.ltr)..layout();
-      painter.paint(canvas, Offset(x, y));
-    }
-    label('RICHMOND HILL', w * .10, h * .12, fontSize: 9);
-    label('MARKHAM', w * .55, h * .20, fontSize: 13, spacing: 2);
-    label('NORTH YORK', w * .30, h * .50, fontSize: 10);
-    label('TORONTO', w * .23, h * .70, fontSize: 16, spacing: 3);
-    label('LAKE ONTARIO', w * .45, h * .88, fontSize: 10, spacing: 2);
-  }
-  @override
-  bool shouldRepaint(covariant _MapPainter oldDelegate) => oldDelegate.dark != dark;
+      if (widget.schools && schoolLoading)
+        const Center(child: CircularProgressIndicator()),
+      if (widget.schools && schoolError != null)
+        Positioned(
+          bottom: 20,
+          left: 16,
+          right: 16,
+          child: Material(
+            child: StateMessage(
+              title: '学校暂不可用',
+              detail: schoolError!,
+              retry: loadSchools,
+            ),
+          ),
+        ),
+      if (!widget.schools && selected != null)
+        Positioned(
+          bottom: 16,
+          left: 16,
+          right: 16,
+          child: Card(
+            child: ListTile(
+              title: Text(selected!.locked ? '受限房源' : selected!.formattedPrice),
+              subtitle: Text(selected!.locked ? '登录后查看' : selected!.address),
+              trailing: FavoriteButton(
+                property: selected!,
+                state: widget.state,
+              ),
+              onTap: () => widget.onOpen(selected!),
+            ),
+          ),
+        ),
+    ],
+  );
 }

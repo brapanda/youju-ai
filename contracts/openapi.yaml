@@ -1,0 +1,438 @@
+openapi: 3.1.0
+info:
+  title: Youju Mobile API — PROPOSED / NOT APPROVED
+  version: 0.1.0-draft
+  description: |
+    待产品/后端确认的唯一契约草案。禁止在确认前实现网络适配器。
+    未配置 servers；域名、身份提供商、token 刷新流程需另行确认。
+    本契约不定义或推断 credit、扣费、订阅或额度规则。
+    所有金额为 CAD；租金按月。锁定房源只返回 LockedListing，
+    不得返回敏感字段、图片 URL 或精确坐标。服务端负责权限和脱敏。
+    GET 可匿名访问，受限详情需 bearer。登录由待定身份提供商负责。
+x-approval-status: proposed-awaiting-user-confirmation
+security: []
+paths:
+  /app-config:
+    get:
+      operationId: getAppConfig
+      responses:
+        '200':
+          description: 客户端配置；未知卡片类型安全忽略
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/AppConfig' }
+        default: { $ref: '#/components/responses/Failure' }
+  /regions:
+    get:
+      operationId: getRegions
+      parameters:
+        - { name: parentId, in: query, schema: { type: string }, description: 省略返回市政，指定返回社区 }
+      responses:
+        '200':
+          description: 两级区域
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  type: object
+                  required: [id, name, level]
+                  properties:
+                    id: { type: string }
+                    name: { type: string }
+                    level: { enum: [municipality, community] }
+                    parentId: { type: string }
+                    boundary: { $ref: '#/components/schemas/Boundary' }
+        default: { $ref: '#/components/responses/Failure' }
+  /listings/search:
+    post:
+      operationId: searchListings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SearchRequest' }
+      responses:
+        '200':
+          description: 已排序、已脱敏、游标分页结果
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListingPage' }
+        default: { $ref: '#/components/responses/Failure' }
+  /listings/{listingId}:
+    get:
+      operationId: getListing
+      parameters:
+        - { name: listingId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 可见详情；匿名受限结果仍只返回 LockedListing
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Listing' }
+        default: { $ref: '#/components/responses/Failure' }
+  /map/listings:
+    post:
+      operationId: getListingMap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [search, bounds, zoom]
+              properties:
+                search: { $ref: '#/components/schemas/SearchRequest' }
+                bounds: { $ref: '#/components/schemas/Bounds' }
+                zoom: { type: number, minimum: 0, maximum: 21 }
+      responses:
+        '200':
+          description: 服务端按当前视窗聚合；受限点仅可返回粗略中心
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - { $ref: '#/components/schemas/ListingPoint' }
+                    - { $ref: '#/components/schemas/Cluster' }
+        default: { $ref: '#/components/responses/Failure' }
+  /map/clusters/{clusterId}/listings:
+    get:
+      operationId: getClusterListings
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 小聚合或最大缩放后的列表；clusterId 绑定原查询和权限
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ListingPage' }
+        default: { $ref: '#/components/responses/Failure' }
+  /schools/search:
+    post:
+      operationId: searchSchools
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [bounds, zoom]
+              properties:
+                bounds: { $ref: '#/components/schemas/Bounds' }
+                zoom: { type: number, minimum: 0, maximum: 21 }
+      responses:
+        '200':
+          description: 学校点或聚合
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - { $ref: '#/components/schemas/School' }
+                    - { $ref: '#/components/schemas/Cluster' }
+        default: { $ref: '#/components/responses/Failure' }
+  /schools/{schoolId}:
+    get:
+      operationId: getSchool
+      parameters:
+        - { name: schoolId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: 学校成绩、排名来源年份、地图与边界
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/School' }
+        default: { $ref: '#/components/responses/Failure' }
+  /map/clusters/{clusterId}/schools:
+    get:
+      operationId: getClusterSchools
+      parameters:
+        - { name: clusterId, in: path, required: true, schema: { type: string } }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 学校聚合卡片分页
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/School' } }
+                  nextCursor: { type: [string, 'null'] }
+        default: { $ref: '#/components/responses/Failure' }
+  /agent/messages:
+    post:
+      operationId: sendAgentMessage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [message, clientMessageId]
+              properties:
+                message: { type: string, minLength: 1, maxLength: 8000 }
+                clientMessageId: { type: string, description: 幂等 ID }
+                conversationId: { type: string }
+      responses:
+        '200':
+          description: Agent 回复及结构化找房结果；不由客户端猜测自然语言条件
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [conversationId, reply, listings]
+                properties:
+                  conversationId: { type: string }
+                  reply: { type: string }
+                  listings: { $ref: '#/components/schemas/ListingPage' }
+                  search: { $ref: '#/components/schemas/SearchRequest' }
+        default: { $ref: '#/components/responses/Failure' }
+  /me/sync:
+    post:
+      operationId: syncGuestState
+      security: [{ bearerAuth: [] }]
+      description: |
+        登录完成自动执行。重试幂等；服务端确认后才清除 pending。
+        收藏按每 ID 的最后修改时间合并（删除使用 tombstone）；对话/消息按稳定 ID 去重。
+        mock 命名空间数据不可上传；切换账号需独立隔离。冲突规则待确认。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SyncState' }
+      responses:
+        '200':
+          description: 合并后的完整状态
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/SyncState' }
+        default: { $ref: '#/components/responses/Failure' }
+  /news:
+    get:
+      operationId: getNews
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        '200':
+          description: 中英文新闻及合法 HTTPS 原文链接
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, title, summary, sourceUrl, publishedAt]
+                      properties:
+                        id: { type: string }
+                        title: { $ref: '#/components/schemas/LocalizedText' }
+                        summary: { $ref: '#/components/schemas/LocalizedText' }
+                        sourceUrl: { type: string, format: uri, pattern: '^https://' }
+                        publishedAt: { type: string, format: date-time }
+                  nextCursor: { type: [string, 'null'] }
+        default: { $ref: '#/components/responses/Failure' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer }
+  responses:
+    Failure:
+      description: |
+        400 参数错误；401 登录失效；403 权限不足；404 不存在；
+        409 同步冲突；429 限流；5xx 服务错误。不得在错误中泄露锁定详情。
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [code, message, retryable]
+            properties:
+              code: { type: string }
+              message: { type: string }
+              retryable: { type: boolean }
+              requestId: { type: string }
+  schemas:
+    LocalizedText:
+      type: object
+      required: [zh, en]
+      properties:
+        zh: { type: string }
+        en: { type: string }
+    Coordinate:
+      type: object
+      required: [latitude, longitude]
+      properties:
+        latitude: { type: number, minimum: -90, maximum: 90 }
+        longitude: { type: number, minimum: -180, maximum: 180 }
+    Bounds:
+      type: object
+      required: [southWest, northEast]
+      properties:
+        southWest: { $ref: '#/components/schemas/Coordinate' }
+        northEast: { $ref: '#/components/schemas/Coordinate' }
+    Boundary:
+      type: object
+      description: GeoJSON MultiPolygon，WGS84，经度在前；支持孔洞和多个多边形
+      required: [type, coordinates]
+      properties:
+        type: { const: MultiPolygon }
+        coordinates:
+          type: array
+          items:
+            type: array
+            items:
+              type: array
+              minItems: 4
+              items:
+                type: array
+                prefixItems: [{ type: number }, { type: number }]
+                minItems: 2
+                maxItems: 2
+    AppConfig:
+      type: object
+      required: [propertyClusterThreshold, schoolClusterThreshold, marketCards]
+      properties:
+        propertyClusterThreshold: { type: integer, minimum: 1, default: 20 }
+        schoolClusterThreshold: { type: integer, minimum: 1, description: 学校单独配置，不复用房源阈值 }
+        marketCards:
+          type: array
+          items:
+            type: object
+            required: [id, type, layout, order, visible]
+            properties:
+              id: { type: string }
+              type: { type: string, examples: [presets, properties, agent, schools, news] }
+              layout: { type: string, examples: [chips, featured, horizontal, banner] }
+              order: { type: integer }
+              visible: { type: boolean }
+              title: { $ref: '#/components/schemas/LocalizedText' }
+              search: { $ref: '#/components/schemas/SearchRequest' }
+    SearchRequest:
+      type: object
+      required: [transaction]
+      additionalProperties: false
+      properties:
+        transaction: { enum: [sale, rent] }
+        query: { type: string }
+        category: { enum: [Freehold, Condo, Commercial] }
+        statuses: { type: array, items: { enum: [Active, Sold, Delisted] }, default: [Active] }
+        municipalityId: { type: string }
+        communityId: { type: string }
+        propertyTypes: { type: array, items: { type: string }, description: 类型值来自已确认 taxonomy，待补充 }
+        minPrice: { type: number, minimum: 0 }
+        maxPrice: { type: number, minimum: 0 }
+        minBedrooms: { type: integer, minimum: 0 }
+        minBathrooms: { type: integer, minimum: 0 }
+        minParking: { type: integer, minimum: 0 }
+        near: { $ref: '#/components/schemas/Coordinate' }
+        radiusKm: { type: number, exclusiveMinimum: 0, default: 5 }
+        schoolId: { type: string, description: 服务端按真实学区边界匹配，不用圆形范围代替 }
+        listingIds: { type: array, items: { type: string } }
+        sort: { enum: [priceAsc, priceDesc, bedroomsDesc, newest], default: priceAsc }
+        cursor: { type: string }
+        limit: { type: integer, minimum: 1, maximum: 100, default: 20 }
+    Listing:
+      oneOf:
+        - { $ref: '#/components/schemas/PublicListing' }
+        - { $ref: '#/components/schemas/LockedListing' }
+      discriminator: { propertyName: access }
+    LockedListing:
+      type: object
+      additionalProperties: false
+      required: [id, access]
+      properties:
+        id: { type: string }
+        access: { const: locked }
+    PublicListing:
+      type: object
+      required: [id, access, price, currency, transaction, address, community, municipality, bedrooms, bathrooms, parking, status, propertyType, category, photos, location]
+      properties:
+        id: { type: string }
+        access: { const: public }
+        price: { type: number, minimum: 0 }
+        currency: { const: CAD }
+        transaction: { enum: [sale, rent] }
+        address: { type: string }
+        community: { type: string }
+        municipality: { type: string }
+        bedrooms: { type: number, minimum: 0 }
+        bathrooms: { type: number, minimum: 0 }
+        parking: { type: integer, minimum: 0 }
+        status: { enum: [Active, Sold, Delisted] }
+        propertyType: { type: string }
+        category: { enum: [Freehold, Condo, Commercial] }
+        photos: { type: array, items: { type: string, format: uri, pattern: '^https://' } }
+        location: { $ref: '#/components/schemas/Coordinate' }
+        description: { $ref: '#/components/schemas/LocalizedText' }
+    ListingPage:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Listing' } }
+        total: { type: integer, minimum: 0 }
+        nextCursor: { type: [string, 'null'] }
+    ListingPoint:
+      type: object
+      required: [kind, listing, position]
+      properties:
+        kind: { const: listing }
+        listing: { $ref: '#/components/schemas/Listing' }
+        position: { $ref: '#/components/schemas/Coordinate' }
+    Cluster:
+      type: object
+      required: [kind, id, count, position, bounds]
+      properties:
+        kind: { const: cluster }
+        id: { type: string }
+        count: { type: integer, minimum: 2 }
+        position: { $ref: '#/components/schemas/Coordinate' }
+        bounds: { $ref: '#/components/schemas/Bounds' }
+    School:
+      type: object
+      required: [id, name, location]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        rank: { type: [integer, 'null'], minimum: 1 }
+        score: { type: [number, 'null'] }
+        scoreYear: { type: integer }
+        rankingSource: { type: string }
+        location: { $ref: '#/components/schemas/Coordinate' }
+        boundary: { $ref: '#/components/schemas/Boundary' }
+    SyncState:
+      type: object
+      required: [favorites, conversations]
+      properties:
+        favorites:
+          type: array
+          items:
+            type: object
+            required: [listingId, deleted, updatedAt]
+            properties:
+              listingId: { type: string }
+              deleted: { type: boolean }
+              updatedAt: { type: string, format: date-time }
+        conversations:
+          type: array
+          items:
+            type: object
+            required: [id, messages]
+            properties:
+              id: { type: string }
+              messages:
+                type: array
+                items:
+                  type: object
+                  required: [id, role, content, createdAt]
+                  properties:
+                    id: { type: string }
+                    role: { enum: [user, assistant] }
+                    content: { type: string }
+                    createdAt: { type: string, format: date-time }

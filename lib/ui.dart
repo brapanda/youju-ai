@@ -1,295 +1,1364 @@
+import 'dart:ui';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'core/catalog.dart';
-import 'core/theme.dart';
+import 'data/app_state.dart';
+import 'data/models.dart';
+import 'features/map/property_map.dart';
 
-class BrandHeader extends StatelessWidget {
-  const BrandHeader({super.key, required this.onTheme, required this.onProfile});
-  final VoidCallback onTheme, onProfile;
+class AppShell extends StatefulWidget {
+  const AppShell({super.key, required this.state});
+  final AppState state;
   @override
-  Widget build(BuildContext context) => Padding(
-    padding:const EdgeInsets.fromLTRB(24,12,20,14),
-    child:Row(children:[
-      Container(width:38,height:38,decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(13)),child:const Icon(Icons.roofing_rounded,color:Color(0xFF063B29),size:28)),
-      const SizedBox(width:10),
-      Text('悠居',style:TextStyle(fontSize:22,fontWeight:FontWeight.w800,color:context.colors.onSurface)),
-      const SizedBox(width:7),
-      Text('YOUJU',style:TextStyle(fontSize:11,letterSpacing:2,fontWeight:FontWeight.w600,color:context.colors.onSurfaceVariant)),
-      const Spacer(),
-      IconButton(key:const Key('theme-toggle'),tooltip:context.isDark?'切换浅色模式':'切换深色模式',onPressed:onTheme,icon:Icon(context.isDark?Icons.light_mode_outlined:Icons.dark_mode_outlined,size:21)),
-      IconButton(tooltip:'个人页面',onPressed:onProfile,icon:const Icon(Icons.person_outline_rounded,size:23)),
-    ]),
+  State<AppShell> createState() => _AppShellState();
+}
+
+class _AppShellState extends State<AppShell> {
+  int tab = 2, revision = 0;
+  Query query = const Query(city: 'Toronto');
+  List<Property> properties = [];
+  AppConfig config = const AppConfig();
+  bool loading = true, locating = false, schoolMode = false;
+  String? error;
+  String locationLabel = 'Toronto · 默认区域';
+  AppState get state => widget.state;
+  @override
+  void initState() {
+    super.initState();
+    load();
+  }
+
+  Future<void> load() async {
+    final request = ++revision;
+    setState(() {
+      loading = true;
+      error = null;
+    });
+    try {
+      final settings = await state.repository.config();
+      final results = await state.repository.properties(query);
+      if (!mounted || request != revision) return;
+      setState(() {
+        config = settings;
+        properties = results;
+        loading = false;
+      });
+    } catch (e) {
+      if (mounted && request == revision) {
+        setState(() {
+          error = e.toString();
+          loading = false;
+          properties = [];
+        });
+      }
+    }
+  }
+
+  void update(Query value) {
+    query = value;
+    load();
+  }
+
+  Future<void> locate() async {
+    setState(() => locating = true);
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        throw StateError('定位服务未开启');
+      }
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.deniedForever) {
+        throw StateError('定位权限未授权');
+      }
+      final p = await Geolocator.getCurrentPosition(
+        locationSettings: const LocationSettings(
+          timeLimit: Duration(seconds: 12),
+        ),
+      );
+      if (!mounted) return;
+      locationLabel = '附近 · 5 km';
+      update(
+        Query(kind: query.kind, latitude: p.latitude, longitude: p.longitude),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      locationLabel = 'Toronto · 定位不可用';
+      update(Query(kind: query.kind, city: 'Toronto'));
+      notice(context, '未获取定位，已使用 Toronto。你可以手动筛选区域。');
+    } finally {
+      if (mounted) setState(() => locating = false);
+    }
+  }
+
+  Future<void> filters() async {
+    final result = await showModalBottomSheet<Query>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (_) => FilterSheet(initial: query),
+    );
+    if (result != null) update(result);
+  }
+
+  void mapResults(List<Property> results) {
+    setState(() {
+      tab = 1;
+      schoolMode = false;
+      query = query.copy(ids: results.map((p) => p.id).toSet());
+    });
+    load();
+  }
+
+  void open(Property p, [List<Property>? collection]) {
+    final items = collection ?? properties;
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => PropertyPage(
+          properties: items,
+          initial: items.indexWhere((e) => e.id == p.id),
+          state: state,
+          onMap: () {
+            Navigator.pop(context);
+            mapResults(items);
+          },
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text('Youju', style: TextStyle(fontWeight: FontWeight.w700)),
+      actions: [
+        PopupMenuButton<ThemeMode>(
+          key: const Key('theme-toggle'),
+          tooltip: '外观',
+          icon: const Icon(Icons.contrast),
+          initialValue: state.theme,
+          onSelected: state.setTheme,
+          itemBuilder: (_) => const [
+            PopupMenuItem(value: ThemeMode.system, child: Text('跟随系统')),
+            PopupMenuItem(value: ThemeMode.light, child: Text('浅色')),
+            PopupMenuItem(value: ThemeMode.dark, child: Text('深色')),
+          ],
+        ),
+      ],
+    ),
+    body: SafeArea(
+      child: Column(
+        children: [
+          if (state.mock)
+            const MaterialBanner(
+              content: Text(
+                'DEVELOPMENT MOCK · 合成样例，非真实房源',
+                style: TextStyle(fontSize: 11),
+              ),
+              actions: [SizedBox.shrink()],
+            ),
+          if (state.storageError != null)
+            Text(
+              state.storageError!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          Expanded(
+            child: switch (tab) {
+              0 => AgentPage(
+                state: state,
+                onOpen: (p, list) => open(p, list),
+                onMap: mapResults,
+              ),
+              1 => Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Row(
+                      children: [
+                        Expanded(child: Text(locationLabel)),
+                        IconButton(
+                          onPressed: filters,
+                          tooltip: '筛选房源',
+                          icon: const Icon(Icons.tune),
+                        ),
+                        FilterChip(
+                          label: const Text('学校'),
+                          selected: schoolMode,
+                          onSelected: (v) => setState(() => schoolMode = v),
+                        ),
+                      ],
+                    ),
+                  ),
+                  Expanded(
+                    child: PropertyMap(
+                      properties: properties,
+                      query: query,
+                      config: config,
+                      state: state,
+                      schools: schoolMode,
+                      onOpen: open,
+                      onSchoolProperties: (school) {
+                        // Exact catchment matching needs the confirmed API; never substitute a radius.
+                        notice(context, '学区房查询需已确认的学校边界 API。');
+                      },
+                    ),
+                  ),
+                  if (loading) const LinearProgressIndicator(),
+                  if (error != null)
+                    Padding(
+                      padding: const EdgeInsets.all(12),
+                      child: Text(error!),
+                    ),
+                ],
+              ),
+              2 => market(),
+              3 => NewsPage(state: state),
+              _ => ToolsPage(
+                state: state,
+                onOpen: (p, list) => open(p, list),
+                onSchools: () => setState(() {
+                  tab = 1;
+                  schoolMode = true;
+                }),
+              ),
+            },
+          ),
+        ],
+      ),
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: tab,
+      onDestinationSelected: (i) => setState(() => tab = i),
+      destinations: const [
+        NavigationDestination(
+          icon: Icon(Icons.auto_awesome_outlined),
+          label: 'Agent',
+        ),
+        NavigationDestination(icon: Icon(Icons.map_outlined), label: '地图'),
+        NavigationDestination(
+          icon: Icon(Icons.storefront_outlined),
+          label: '市场',
+        ),
+        NavigationDestination(icon: Icon(Icons.article_outlined), label: '新闻'),
+        NavigationDestination(
+          icon: Icon(Icons.bookmarks_outlined),
+          label: '工具/收藏',
+        ),
+      ],
+    ),
+  );
+  Widget market() {
+    final modules = config.modules.where((m) => m.visible).toList()
+      ..sort((a, b) => a.order.compareTo(b.order));
+    return RefreshIndicator(
+      onRefresh: load,
+      child: ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          const Text(
+            '发现下一处，\n属于你的生活。',
+            style: TextStyle(
+              fontSize: 30,
+              fontWeight: FontWeight.w600,
+              height: 1.45,
+            ),
+          ),
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(child: Text(locationLabel)),
+              TextButton.icon(
+                onPressed: locating ? null : locate,
+                icon: const Icon(Icons.my_location, size: 17),
+                label: Text(locating ? '定位中' : '附近 5km'),
+              ),
+            ],
+          ),
+          TextFormField(
+            key: ValueKey(query.text),
+            initialValue: query.text,
+            decoration: InputDecoration(
+              hintText: '搜索地址、社区',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: IconButton(
+                key: const Key('open-filters'),
+                onPressed: filters,
+                tooltip: '筛选',
+                icon: const Icon(Icons.tune),
+              ),
+            ),
+            onFieldSubmitted: (v) => update(query.copy(text: v)),
+          ),
+          const SizedBox(height: 16),
+          SegmentedButton<ListingKind>(
+            segments: const [
+              ButtonSegment(value: ListingKind.sale, label: Text('出售')),
+              ButtonSegment(value: ListingKind.rent, label: Text('出租')),
+            ],
+            selected: {query.kind},
+            onSelectionChanged: (v) => update(query.copy(kind: v.first)),
+          ),
+          const SizedBox(height: 24),
+          // Preset discovery is available before config/API load, always above results.
+          if (config.modules.isEmpty || modules.any((m) => m.type == 'presets'))
+            presets(),
+          if (loading)
+            const Padding(
+              padding: EdgeInsets.all(40),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          else if (error != null)
+            StateMessage(title: '暂时无法加载市场', detail: error!, retry: load)
+          else
+            ...modules
+                .where((m) => m.type != 'presets')
+                .map(
+                  (m) => switch (m.type) {
+                    'properties' => Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            const Expanded(
+                              child: Text(
+                                '为你发现',
+                                style: TextStyle(
+                                  fontSize: 22,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () => mapResults(properties),
+                              child: const Text('查看地图'),
+                            ),
+                          ],
+                        ),
+                        if (properties.isEmpty)
+                          const StateMessage(
+                            title: '暂无匹配房源',
+                            detail: '调整筛选或尝试其他区域。',
+                          ),
+                        if (m.layout == 'horizontal')
+                          SizedBox(
+                            height: 350,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              children: properties
+                                  .map(
+                                    (p) => SizedBox(
+                                      width: 280,
+                                      child: PropertyCard(
+                                        property: p,
+                                        state: state,
+                                        onOpen: () => open(p),
+                                      ),
+                                    ),
+                                  )
+                                  .toList(),
+                            ),
+                          )
+                        else
+                          ...properties.map(
+                            (p) => PropertyCard(
+                              property: p,
+                              state: state,
+                              onOpen: () => open(p),
+                            ),
+                          ),
+                      ],
+                    ),
+                    'agent' => Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(20),
+                        leading: const Icon(Icons.auto_awesome),
+                        title: const Text('不确定从哪里开始？'),
+                        subtitle: const Text('把预算、通勤与生活偏好告诉 Agent'),
+                        trailing: const Icon(Icons.arrow_forward),
+                        onTap: () => setState(() => tab = 0),
+                      ),
+                    ),
+                    'schools' => Card(
+                      child: ListTile(
+                        contentPadding: const EdgeInsets.all(20),
+                        leading: const Icon(Icons.school_outlined),
+                        title: const Text('从学校认识社区'),
+                        subtitle: const Text('查看排名、成绩与学区边界'),
+                        onTap: () => setState(() {
+                          tab = 1;
+                          schoolMode = true;
+                        }),
+                      ),
+                    ),
+                    _ => const SizedBox.shrink(),
+                  },
+                ),
+        ],
+      ),
+    );
+  }
+
+  Widget presets() => Padding(
+    padding: const EdgeInsets.only(bottom: 24),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Text('从一个想法开始', style: TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 4,
+          children: [
+            ActionChip(
+              label: const Text('Toronto 公寓'),
+              onPressed: () => update(const Query(city: 'Toronto', type: '公寓')),
+            ),
+            ActionChip(
+              label: const Text('百万以内'),
+              onPressed: () =>
+                  update(const Query(city: 'Toronto', maxPrice: 1000000)),
+            ),
+            ActionChip(
+              label: const Text('三卧家庭住宅'),
+              onPressed: () => update(const Query(city: 'Toronto', beds: 3)),
+            ),
+          ],
+        ),
+      ],
+    ),
   );
 }
 
-class FloatingNavigation extends StatelessWidget {
-  const FloatingNavigation({super.key, required this.index, required this.onChanged});
-  final int index;
-  final ValueChanged<int> onChanged;
+void notice(BuildContext context, String text) =>
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+class StateMessage extends StatelessWidget {
+  const StateMessage({
+    super.key,
+    required this.title,
+    required this.detail,
+    this.retry,
+  });
+  final String title, detail;
+  final VoidCallback? retry;
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 32, horizontal: 16),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Icon(Icons.travel_explore, size: 32),
+        const SizedBox(height: 12),
+        Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 8),
+        Text(detail, textAlign: TextAlign.center),
+        if (retry != null)
+          TextButton(onPressed: retry, child: const Text('重试')),
+      ],
+    ),
+  );
+}
+
+class PropertyPhoto extends StatelessWidget {
+  const PropertyPhoto({super.key, required this.path});
+  final String path;
   @override
   Widget build(BuildContext context) {
-    const labels=['首页','地图','AI 找房','收藏','我的'];
-    const icons=[Icons.home_outlined,Icons.map_outlined,Icons.auto_awesome_outlined,Icons.favorite_border_rounded,Icons.person_outline_rounded];
-    return SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(20,6,20,14),
-      child:Center(heightFactor:1,child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:540),
-        child:Container(padding:const EdgeInsets.all(7),height:76,
-          decoration:BoxDecoration(color:context.isDark?const Color(0xF21B2822):const Color(0xF2223029),borderRadius:BorderRadius.circular(40),border:Border.all(color:Colors.white.withValues(alpha:.09)),boxShadow:[BoxShadow(color:Colors.black.withValues(alpha:.15),blurRadius:28,offset:const Offset(0,8))]),
-          child:Row(children:List.generate(5,(i) => Expanded(child:Semantics(selected:i==index,button:true,label:labels[i],
-            child:InkWell(key:Key('nav-$i'),borderRadius:BorderRadius.circular(32),onTap:() => onChanged(i),
-              child:AnimatedContainer(duration:const Duration(milliseconds:200),decoration:BoxDecoration(color:i==index?mint:Colors.transparent,borderRadius:BorderRadius.circular(32)),
-                child:Column(mainAxisAlignment:MainAxisAlignment.center,children:[Icon(icons[i],size:24,color:i==index?const Color(0xFF073B2B):const Color(0xFFB5C2BA)),const SizedBox(height:3),Text(labels[i],style:TextStyle(fontSize:10,fontWeight:i==index?FontWeight.w700:FontWeight.w400,color:i==index?const Color(0xFF073B2B):const Color(0xFFB5C2BA)))])),
-            ),
-          )))),
-        ),
-      )),
-    ));
+    Widget placeholder() => ColoredBox(
+      color: Theme.of(context).colorScheme.surfaceContainerHighest,
+      child: const Center(child: Icon(Icons.home_outlined, size: 48)),
+    );
+    if (path.isEmpty) return placeholder();
+    if (path.startsWith('assets/')) {
+      return Image.asset(
+        path,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => placeholder(),
+      );
+    }
+    final uri = Uri.tryParse(path);
+    if (uri == null || uri.scheme != 'https') return placeholder();
+    return Image.network(
+      path,
+      fit: BoxFit.cover,
+      errorBuilder: (_, _, _) => placeholder(),
+      loadingBuilder: (_, image, progress) =>
+          progress == null ? image : placeholder(),
+    );
   }
 }
 
-class SearchBox extends StatelessWidget {
-  const SearchBox({super.key,required this.controller,required this.onChanged,required this.onFilter,this.filterCount=0});
-  final TextEditingController controller;
-  final ValueChanged<String> onChanged;
-  final VoidCallback onFilter;
-  final int filterCount;
+class FavoriteButton extends StatelessWidget {
+  const FavoriteButton({
+    super.key,
+    required this.property,
+    required this.state,
+  });
+  final Property property;
+  final AppState state;
   @override
-  Widget build(BuildContext context) => Row(children:[
-    Expanded(child:TextField(key:const Key('property-search'),controller:controller,onChanged:onChanged,
-      decoration:InputDecoration(hintText:'搜索城市、社区或地址',prefixIcon:const Icon(Icons.search_rounded,size:23),suffixIcon:controller.text.isEmpty?null:IconButton(tooltip:'清空搜索',onPressed:(){controller.clear();onChanged('');},icon:const Icon(Icons.close_rounded,size:18))))),
-    const SizedBox(width:10),
-    Badge(isLabelVisible:filterCount>0,label:Text('$filterCount'),child:IconButton.filledTonal(key:const Key('open-filters'),tooltip:'筛选房源',onPressed:onFilter,style:IconButton.styleFrom(padding:const EdgeInsets.all(17),shape:RoundedRectangleBorder(borderRadius:BorderRadius.circular(17))),icon:const Icon(Icons.tune_rounded,size:22))),
-  ]);
-}
-
-class HomePage extends StatelessWidget {
-  const HomePage({super.key,required this.properties,required this.favorites,required this.filter,required this.search,required this.onQuery,required this.onFilter,required this.onKind,required this.onMap,required this.onAI,required this.onOpen,required this.onFavorite,required this.history});
-  final List<Property> properties,history;
-  final Set<String> favorites;
-  final SearchFilter filter;
-  final TextEditingController search;
-  final ValueChanged<String> onQuery;
-  final ValueChanged<ListingKind?> onKind;
-  final VoidCallback onFilter,onMap,onAI;
-  final ValueChanged<Property> onOpen,onFavorite;
-  @override
-  Widget build(BuildContext context) => SingleChildScrollView(
-    padding:const EdgeInsets.only(bottom:120),
-    child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:1080),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      Padding(padding:const EdgeInsets.fromLTRB(24,10,24,20),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[Icon(Icons.location_on_outlined,size:15,color:context.colors.primary),const SizedBox(width:4),Text('大多伦多地区',style:TextStyle(fontSize:12,color:context.colors.onSurfaceVariant)),const SizedBox(width:4),Icon(Icons.keyboard_arrow_down_rounded,size:16,color:context.colors.onSurfaceVariant),const Spacer(),const DemoBadge()]),
-        const SizedBox(height:15),
-        const Text('好生活，从这里开始。',style:TextStyle(fontSize:28,fontWeight:FontWeight.w800,letterSpacing:-.8,height:1.35)),
-        const SizedBox(height:6),
-        Text('在喜欢的城市，找到属于你的家。',style:TextStyle(fontSize:13,color:context.colors.onSurfaceVariant)),
-        const SizedBox(height:22),
-        SearchBox(controller:search,onChanged:onQuery,onFilter:onFilter,filterCount:filter.activeCount),
-        const SizedBox(height:12),
-        Wrap(spacing:8,children:[
-          _KindChip(label:'全部房源',selected:filter.kind==null,onTap:()=>onKind(null)),
-          _KindChip(label:'买房',selected:filter.kind==ListingKind.sale,onTap:()=>onKind(ListingKind.sale)),
-          _KindChip(label:'租房',selected:filter.kind==ListingKind.rent,onTap:()=>onKind(ListingKind.rent)),
-        ]),
-      ])),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:24),child:_Hero(onMap:onMap)),
-      Padding(padding:const EdgeInsets.symmetric(horizontal:18,vertical:22),child:Row(mainAxisAlignment:MainAxisAlignment.spaceAround,children:[
-        _QuickAction(icon:Icons.cottage_outlined,label:'精选出售',onTap:(){onKind(ListingKind.sale);}),
-        _QuickAction(icon:Icons.key_outlined,label:'品质出租',onTap:(){onKind(ListingKind.rent);}),
-        _QuickAction(icon:Icons.map_outlined,label:'地图找房',onTap:onMap),
-        _QuickAction(icon:Icons.auto_awesome_outlined,label:'AI 找房',onTap:onAI),
-      ])),
-      Padding(padding:const EdgeInsets.fromLTRB(24,2,24,15),child:SectionTitle(title:'为你发现',subtitle:'${properties.length} 套演示房源',action:'地图探索',onAction:onMap)),
-      if(properties.isEmpty) const Padding(padding:EdgeInsets.all(28),child:EmptyState(icon:Icons.search_off_rounded,title:'暂时没有匹配的房源',description:'试试其他地址，或调整筛选条件。'))
-      else SizedBox(height:306,child:ListView.separated(padding:const EdgeInsets.symmetric(horizontal:24),scrollDirection:Axis.horizontal,itemCount:properties.length,separatorBuilder:(_,index)=>const SizedBox(width:16),itemBuilder:(context,i)=>SizedBox(width:MediaQuery.sizeOf(context).width<380?268:292,child:PropertyCard(property:properties[i],saved:favorites.contains(properties[i].id),onOpen:()=>onOpen(properties[i]),onFavorite:()=>onFavorite(properties[i]))))),
-      Padding(padding:const EdgeInsets.fromLTRB(24,26,24,16),child:_AIInvitation(onTap:onAI)),
-      if(history.isNotEmpty)...[
-        const Padding(padding:EdgeInsets.fromLTRB(24,10,24,16),child:SectionTitle(title:'最近浏览',subtitle:'再看看心动的家')),
-        ...history.take(3).map((p)=>Padding(padding:const EdgeInsets.fromLTRB(24,0,24,12),child:PropertyRow(property:p,saved:favorites.contains(p.id),onOpen:()=>onOpen(p),onFavorite:()=>onFavorite(p)))),
-      ],
-      Padding(padding:const EdgeInsets.fromLTRB(24,10,24,0),child:Text('设计预览 · 房源、价格及位置均为演示数据\n图片摘自你提供的旧版视频，仅用于内部 UI 参考。',style:TextStyle(fontSize:10,height:1.8,color:context.colors.onSurfaceVariant))),
-    ]))),
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: state,
+    builder: (_, _) => IconButton.filledTonal(
+      tooltip: state.favorites.contains(property.id) ? '取消收藏' : '收藏房源',
+      onPressed: () => state.toggle(property),
+      icon: Icon(
+        state.favorites.contains(property.id)
+            ? Icons.favorite
+            : Icons.favorite_border,
+      ),
+    ),
   );
 }
 
-class _Hero extends StatelessWidget {
-  const _Hero({required this.onMap});
-  final VoidCallback onMap;
-  @override
-  Widget build(BuildContext context) => ClipRRect(borderRadius:BorderRadius.circular(26),child:SizedBox(height:218,child:Stack(fit:StackFit.expand,children:[
-    Image.asset('assets/images/courtyard.jpg',fit:BoxFit.cover),
-    const DecoratedBox(decoration:BoxDecoration(gradient:LinearGradient(colors:[Color(0xF0083D2C),Color(0xB00B4831),Color(0x22000000)],stops:[0,.48,1]))),
-    Padding(padding:const EdgeInsets.all(24),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-      const Text('A PLACE TO CALL HOME',style:TextStyle(fontSize:9,letterSpacing:2,color:Color(0xFFB3EBD1),fontWeight:FontWeight.w600)),
-      const SizedBox(height:12),
-      const Text('有些地方，\n一眼就是家。',style:TextStyle(fontSize:25,height:1.35,fontWeight:FontWeight.w700,color:Colors.white)),
-      const Spacer(),
-      InkWell(onTap:onMap,borderRadius:BorderRadius.circular(30),child:Container(padding:const EdgeInsets.symmetric(horizontal:15,vertical:10),decoration:BoxDecoration(color:mint,borderRadius:BorderRadius.circular(30)),child:const Row(mainAxisSize:MainAxisSize.min,children:[Text('探索附近好房',style:TextStyle(color:Color(0xFF063B29),fontWeight:FontWeight.w700,fontSize:12)),SizedBox(width:9),Icon(Icons.arrow_forward_rounded,size:16,color:Color(0xFF063B29))]))),
-    ])),
-  ])));
-}
-
-class _KindChip extends StatelessWidget {
-  const _KindChip({required this.label,required this.selected,required this.onTap});
-  final String label;final bool selected;final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context)=>ChoiceChip(label:Text(label),selected:selected,onSelected:(_)=>onTap(),showCheckmark:false,labelStyle:TextStyle(fontSize:12,fontWeight:selected?FontWeight.w700:FontWeight.w400,color:selected?context.colors.primary:context.colors.onSurfaceVariant),selectedColor:context.colors.primary.withValues(alpha:.12),backgroundColor:Colors.transparent,side:BorderSide(color:selected?Colors.transparent:context.colors.outlineVariant));
-}
-
-class _QuickAction extends StatelessWidget {
-  const _QuickAction({required this.icon,required this.label,required this.onTap});
-  final IconData icon;final String label;final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context)=>InkWell(onTap:onTap,borderRadius:BorderRadius.circular(18),child:Padding(padding:const EdgeInsets.all(5),child:Column(children:[Container(width:53,height:53,decoration:BoxDecoration(color:context.colors.primary.withValues(alpha:.08),borderRadius:BorderRadius.circular(19)),child:Icon(icon,color:context.colors.primary,size:25)),const SizedBox(height:9),Text(label,style:const TextStyle(fontSize:11,fontWeight:FontWeight.w500))])));
-}
-
-class SectionTitle extends StatelessWidget {
-  const SectionTitle({super.key,required this.title,required this.subtitle,this.action,this.onAction});
-  final String title,subtitle;final String? action;final VoidCallback? onAction;
-  @override
-  Widget build(BuildContext context)=>Row(children:[Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(title,style:const TextStyle(fontSize:21,fontWeight:FontWeight.w700)),const SizedBox(height:4),Text(subtitle,style:TextStyle(fontSize:11,color:context.colors.onSurfaceVariant))])),if(action!=null)TextButton(onPressed:onAction,child:Row(children:[Text(action!,style:const TextStyle(fontSize:11)),const SizedBox(width:3),const Icon(Icons.arrow_forward_rounded,size:15)]))]);
-}
-
-class DemoBadge extends StatelessWidget {
-  const DemoBadge({super.key});
-  @override
-  Widget build(BuildContext context)=>Container(padding:const EdgeInsets.symmetric(horizontal:9,vertical:4),decoration:BoxDecoration(border:Border.all(color:context.colors.outlineVariant),borderRadius:BorderRadius.circular(20)),child:Text('UI 预览',style:TextStyle(fontSize:9,color:context.colors.onSurfaceVariant)));
-}
-
-class FavoriteButton extends StatelessWidget {
-  const FavoriteButton({super.key,required this.saved,required this.onTap});
-  final bool saved;final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context)=>IconButton(tooltip:saved?'取消收藏':'收藏房源',onPressed:onTap,style:IconButton.styleFrom(backgroundColor:context.colors.surface.withValues(alpha:.95)),icon:Icon(saved?Icons.favorite_rounded:Icons.favorite_border_rounded,color:saved?forest:context.colors.onSurface,size:20));
-}
-
 class PropertyCard extends StatelessWidget {
-  const PropertyCard({super.key,required this.property,required this.saved,required this.onOpen,required this.onFavorite});
-  final Property property;final bool saved;final VoidCallback onOpen,onFavorite;
-  @override
-  Widget build(BuildContext context)=>Material(color:context.colors.surface,borderRadius:BorderRadius.circular(24),clipBehavior:Clip.antiAlias,child:InkWell(onTap:onOpen,child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-    SizedBox(height:170,child:Stack(fit:StackFit.expand,children:[Image.asset(property.image,fit:BoxFit.cover),Positioned(left:12,top:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:6),decoration:BoxDecoration(color:context.colors.surface.withValues(alpha:.94),borderRadius:BorderRadius.circular(20)),child:Text(property.tag,style:TextStyle(fontSize:10,color:context.colors.primary,fontWeight:FontWeight.w600)))),Positioned(right:7,top:6,child:FavoriteButton(saved:saved,onTap:onFavorite)),Positioned(bottom:10,left:12,child:Container(padding:const EdgeInsets.symmetric(horizontal:7,vertical:3),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(5)),child:const Text('演示房源',style:TextStyle(color:Colors.white,fontSize:9))))])),
-    Padding(padding:const EdgeInsets.fromLTRB(16,12,16,0),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(property.formattedPrice,style:const TextStyle(fontSize:22,fontWeight:FontWeight.w800,letterSpacing:-.6)),const SizedBox(height:4),Text(property.address,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:13,fontWeight:FontWeight.w600)),const SizedBox(height:3),Text(property.area,style:TextStyle(fontSize:10,color:context.colors.onSurfaceVariant)),const SizedBox(height:11),PropertyFacts(property:property)])),
-  ])));
-}
-
-class PropertyFacts extends StatelessWidget {
-  const PropertyFacts({super.key,required this.property});
+  const PropertyCard({
+    super.key,
+    required this.property,
+    required this.state,
+    required this.onOpen,
+  });
   final Property property;
+  final AppState state;
+  final VoidCallback onOpen;
   @override
-  Widget build(BuildContext context)=>Wrap(spacing:12,runSpacing:8,children:[
-    _Fact(icon:Icons.bed_outlined,text:'${property.beds} 卧'),_Fact(icon:Icons.bathtub_outlined,text:'${property.baths} 卫'),_Fact(icon:Icons.square_foot_rounded,text:'${property.sqft} ft²'),
-  ]);
+  Widget build(BuildContext context) {
+    final p = property;
+    return Card(
+      margin: const EdgeInsets.only(bottom: 20),
+      clipBehavior: Clip.antiAlias,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: BorderSide(color: Theme.of(context).colorScheme.outlineVariant),
+      ),
+      child: InkWell(
+        onTap: onOpen,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                AspectRatio(
+                  aspectRatio: 1.8,
+                  child: p.locked
+                      ? const LockedPanel()
+                      : PropertyPhoto(path: p.image),
+                ),
+                Positioned(
+                  right: 10,
+                  top: 10,
+                  child: FavoriteButton(property: p, state: state),
+                ),
+              ],
+            ),
+            Padding(
+              padding: const EdgeInsets.all(16),
+              child: p.locked
+                  ? const Text('受限房源 · 登录后查看')
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          p.formattedPrice,
+                          style: const TextStyle(
+                            fontSize: 25,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        Text(p.address, style: const TextStyle(fontSize: 16)),
+                        const SizedBox(height: 4),
+                        Text(p.area),
+                        const SizedBox(height: 12),
+                        Text('${p.beds} 卧 · ${p.baths} 卫 · ${p.parking} 车位'),
+                        const SizedBox(height: 8),
+                        Text(
+                          '${p.status} · ${p.type}',
+                          style: TextStyle(
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        ),
+                      ],
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.icon,required this.text});final IconData icon;final String text;
+class LockedPanel extends StatelessWidget {
+  const LockedPanel({super.key});
   @override
-  Widget build(BuildContext context)=>Row(mainAxisSize:MainAxisSize.min,children:[Icon(icon,size:15,color:context.colors.onSurfaceVariant),const SizedBox(width:4),Text(text,style:TextStyle(fontSize:10,color:context.colors.onSurfaceVariant))]);
-}
-
-class PropertyRow extends StatelessWidget {
-  const PropertyRow({super.key,required this.property,required this.saved,required this.onOpen,required this.onFavorite});
-  final Property property;final bool saved;final VoidCallback onOpen,onFavorite;
-  @override
-  Widget build(BuildContext context)=>Material(color:context.colors.surface,borderRadius:BorderRadius.circular(20),clipBehavior:Clip.antiAlias,child:InkWell(onTap:onOpen,child:Padding(padding:const EdgeInsets.all(10),child:Row(children:[ClipRRect(borderRadius:BorderRadius.circular(13),child:Image.asset(property.image,width:88,height:88,fit:BoxFit.cover)),const SizedBox(width:12),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[Text(property.formattedPrice,style:const TextStyle(fontSize:17,fontWeight:FontWeight.w700)),const SizedBox(height:5),Text(property.address,maxLines:1,overflow:TextOverflow.ellipsis,style:const TextStyle(fontSize:11)),const SizedBox(height:5),Text('${property.beds} 卧 · ${property.baths} 卫 · ${property.type}',style:TextStyle(fontSize:10,color:context.colors.onSurfaceVariant))])),FavoriteButton(saved:saved,onTap:onFavorite)]))));
-}
-
-class _AIInvitation extends StatelessWidget {
-  const _AIInvitation({required this.onTap});final VoidCallback onTap;
-  @override
-  Widget build(BuildContext context)=>Material(color:context.colors.primary.withValues(alpha:.07),borderRadius:BorderRadius.circular(22),child:InkWell(onTap:onTap,borderRadius:BorderRadius.circular(22),child:Padding(padding:const EdgeInsets.all(20),child:Row(children:[Icon(Icons.auto_awesome_outlined,color:context.colors.primary,size:29),const SizedBox(width:16),Expanded(child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[const Text('理想的家，从一句话开始',style:TextStyle(fontWeight:FontWeight.w700,fontSize:14)),const SizedBox(height:5),Text('AI 找房 · 即将接入',style:TextStyle(fontSize:11,color:context.colors.onSurfaceVariant))])),Icon(Icons.arrow_outward_rounded,size:19,color:context.colors.primary)]))));
-}
-
-class EmptyState extends StatelessWidget {
-  const EmptyState({super.key,required this.icon,required this.title,required this.description});
-  final IconData icon;final String title,description;
-  @override
-  Widget build(BuildContext context)=>Center(child:Column(mainAxisSize:MainAxisSize.min,children:[Container(padding:const EdgeInsets.all(22),decoration:BoxDecoration(color:context.colors.primary.withValues(alpha:.08),shape:BoxShape.circle),child:Icon(icon,size:36,color:context.colors.primary)),const SizedBox(height:22),Text(title,textAlign:TextAlign.center,style:const TextStyle(fontSize:20,fontWeight:FontWeight.w700)),const SizedBox(height:10),Text(description,textAlign:TextAlign.center,style:TextStyle(fontSize:12,height:1.8,color:context.colors.onSurfaceVariant))]));
-}
-
-class SavedPage extends StatelessWidget {
-  const SavedPage({super.key,required this.properties,required this.onOpen,required this.onFavorite,required this.onExplore});
-  final List<Property> properties;final ValueChanged<Property> onOpen,onFavorite;final VoidCallback onExplore;
-  @override
-  Widget build(BuildContext context)=>SingleChildScrollView(padding:const EdgeInsets.fromLTRB(24,20,24,130),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:820),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[SectionTitle(title:'收藏的家',subtitle:'${properties.length} 套心动房源 · 仅本次会话保存'),const SizedBox(height:28),if(properties.isEmpty)...[const SizedBox(height:30),const EmptyState(icon:Icons.favorite_border_rounded,title:'把心动的家留在这里',description:'点击房源上的爱心，即可加入收藏。\n账号和云端同步将在后续接入。'),const SizedBox(height:24),Center(child:FilledButton(onPressed:onExplore,child:const Text('去发现好房')))]else ...properties.map((p)=>Padding(padding:const EdgeInsets.only(bottom:12),child:PropertyRow(property:p,saved:true,onOpen:()=>onOpen(p),onFavorite:()=>onFavorite(p))))]))));
-}
-
-class ComingPage extends StatelessWidget {
-  const ComingPage({super.key,required this.icon,required this.title,required this.description,this.suggestions=const []});
-  final IconData icon;final String title,description;final List<String> suggestions;
-  @override
-  Widget build(BuildContext context)=>SingleChildScrollView(padding:const EdgeInsets.fromLTRB(28,65,28,130),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:560),child:Column(children:[EmptyState(icon:icon,title:title,description:description),const SizedBox(height:35),...suggestions.map((s)=>Container(width:double.infinity,padding:const EdgeInsets.all(16),margin:const EdgeInsets.only(bottom:12),decoration:BoxDecoration(color:context.colors.surface,borderRadius:BorderRadius.circular(17),border:Border.all(color:context.colors.outlineVariant)),child:Row(children:[Expanded(child:Text(s,style:TextStyle(fontSize:12,color:context.colors.onSurfaceVariant))),const SizedBox(width:10),const Icon(Icons.north_west_rounded,size:16)]))),const SizedBox(height:22),TextField(enabled:false,decoration:InputDecoration(hintText:'AI 服务尚未连接',prefixIcon:const Icon(Icons.add_rounded),suffixIcon:const Icon(Icons.arrow_upward_rounded)))]))));
-}
-
-class ProfilePage extends StatelessWidget {
-  const ProfilePage({super.key,required this.onTheme});final VoidCallback onTheme;
-  @override
-  Widget build(BuildContext context)=>SingleChildScrollView(padding:const EdgeInsets.fromLTRB(24,35,24,130),child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:600),child:Column(children:[const EmptyState(icon:Icons.person_outline_rounded,title:'欢迎来到悠居',description:'当前为访客预览。\n账号、通知和云端同步将在后续开放。'),const SizedBox(height:35),Card(elevation:0,color:context.colors.surface,child:Column(children:[ListTile(leading:Icon(context.isDark?Icons.dark_mode_outlined:Icons.light_mode_outlined),title:const Text('外观模式',style:TextStyle(fontSize:14)),subtitle:Text(context.isDark?'当前：深色':'当前：浅色',style:const TextStyle(fontSize:12)),trailing:const Icon(Icons.chevron_right_rounded),onTap:onTheme),const Divider(height:1),const ListTile(leading:Icon(Icons.language_rounded),title:Text('语言',style:TextStyle(fontSize:14)),subtitle:Text('当前：简体中文 · 多语言后续接入',style:TextStyle(fontSize:12)))])),const SizedBox(height:25),Text('YOUJU · UI PREVIEW 0.1',style:TextStyle(fontSize:10,letterSpacing:2,color:context.colors.onSurfaceVariant))]))));
-}
-
-class FilterSheet extends StatefulWidget {
-  const FilterSheet({super.key,required this.initial});final SearchFilter initial;
-  @override
-  State<FilterSheet> createState()=>_FilterSheetState();
-}
-class _FilterSheetState extends State<FilterSheet> {
-  ListingKind? _kind;String? _type;int _beds=0;double? _max;
-  @override
-  void initState(){super.initState();_kind=widget.initial.kind;_type=widget.initial.type;_beds=widget.initial.minBeds;_max=widget.initial.maxPrice;}
-  @override
-  Widget build(BuildContext context)=>SafeArea(child:SingleChildScrollView(padding:EdgeInsets.fromLTRB(24,0,24,24+MediaQuery.viewInsetsOf(context).bottom),child:Column(crossAxisAlignment:CrossAxisAlignment.start,mainAxisSize:MainAxisSize.min,children:[
-    Row(children:[const Text('找到更适合的家',style:TextStyle(fontSize:22,fontWeight:FontWeight.w700)),const Spacer(),IconButton(tooltip:'关闭筛选',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded))]),
-    const SizedBox(height:18),const Text('交易类型'),const SizedBox(height:8),Wrap(spacing:8,children:[_KindChip(label:'全部',selected:_kind==null,onTap:()=>setState((){_kind=null;_max=null;})),_KindChip(label:'出售',selected:_kind==ListingKind.sale,onTap:()=>setState((){_kind=ListingKind.sale;_max=null;})),_KindChip(label:'出租',selected:_kind==ListingKind.rent,onTap:()=>setState((){_kind=ListingKind.rent;_max=null;}))]),
-    const SizedBox(height:20),const Text('物业类型'),const SizedBox(height:8),Wrap(spacing:8,children:[_KindChip(label:'不限',selected:_type==null,onTap:()=>setState(()=>_type=null)),...['公寓','联排别墅','独立屋'].map((t)=>_KindChip(label:t,selected:_type==t,onTap:()=>setState(()=>_type=t)))]),
-    const SizedBox(height:20),const Text('卧室数量'),const SizedBox(height:8),Wrap(spacing:8,children:List.generate(5,(i)=>_KindChip(label:i==0?'不限':'$i+',selected:_beds==i,onTap:()=>setState(()=>_beds=i)))),
-    const SizedBox(height:20),Text(_kind==ListingKind.rent?'最高月租（CAD）':'最高价格（CAD；全部类型时含租金）'),const SizedBox(height:8),Wrap(spacing:8,children:[_KindChip(label:'不限',selected:_max==null,onTap:()=>setState(()=>_max=null)),...(_kind==ListingKind.rent?<double>[2500,3000,4000]:<double>[700000,900000,1500000]).map((v)=>_KindChip(label:_kind==ListingKind.rent?'\$${v.toInt()}':'${(v/10000).round()} 万',selected:_max==v,onTap:()=>setState(()=>_max=v)))]),
-    const SizedBox(height:28),Row(children:[OutlinedButton(onPressed:()=>setState((){_kind=null;_type=null;_beds=0;_max=null;}),child:const Text('重置')),const SizedBox(width:12),Expanded(child:FilledButton(key:const Key('apply-filters'),onPressed:()=>Navigator.pop(context,SearchFilter(query:widget.initial.query,kind:_kind,type:_type,minBeds:_beds,maxPrice:_max)),style:FilledButton.styleFrom(padding:const EdgeInsets.all(16)),child:const Text('查看房源')))]),
-  ])));
+  Widget build(BuildContext context) => Stack(
+    fit: StackFit.expand,
+    children: [
+      // Only generic geometry is blurred. Sensitive fields never enter the tree.
+      ImageFiltered(
+        imageFilter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+          child: const Center(child: Icon(Icons.home, size: 110)),
+        ),
+      ),
+      const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [Icon(Icons.lock_outline), Text('登录以查看房源')],
+        ),
+      ),
+    ],
+  );
 }
 
 class PropertyPage extends StatefulWidget {
-  const PropertyPage({super.key,required this.property,required this.isFavorite,required this.onFavorite});
-  final Property property;final bool isFavorite;final VoidCallback onFavorite;
+  const PropertyPage({
+    super.key,
+    required this.properties,
+    required this.initial,
+    required this.state,
+    required this.onMap,
+  });
+  final List<Property> properties;
+  final int initial;
+  final AppState state;
+  final VoidCallback onMap;
   @override
-  State<PropertyPage> createState()=>_PropertyPageState();
-}
-class _PropertyPageState extends State<PropertyPage> {
-  late bool _saved;int _photo=0;
-  final _photos=['assets/images/courtyard.jpg','assets/images/townhouse.jpg','assets/images/living.jpg','assets/images/interior.jpg'];
-  @override
-  void initState(){super.initState();_saved=widget.isFavorite;_photos.remove(widget.property.image);_photos.insert(0,widget.property.image);}
-  void _favorite(){widget.onFavorite();setState(()=>_saved=!_saved);}
-  @override
-  Widget build(BuildContext context){final p=widget.property;return Scaffold(
-    body:CustomScrollView(slivers:[
-      SliverAppBar(expandedHeight:345,pinned:true,backgroundColor:Theme.of(context).scaffoldBackgroundColor,
-        leading:Padding(padding:const EdgeInsets.all(7),child:IconButton.filledTonal(tooltip:'返回',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.arrow_back_rounded,size:19))),
-        actions:[IconButton.filledTonal(tooltip:'复制地址',onPressed:() async {await Clipboard.setData(ClipboardData(text:p.address));if(context.mounted)ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content:Text('地址已复制')));},icon:const Icon(Icons.copy_outlined,size:19)),const SizedBox(width:6),FavoriteButton(saved:_saved,onTap:_favorite),const SizedBox(width:12)],
-        flexibleSpace:FlexibleSpaceBar(background:Stack(fit:StackFit.expand,children:[PageView.builder(itemCount:_photos.length,onPageChanged:(i)=>setState(()=>_photo=i),itemBuilder:(_,i)=>GestureDetector(onTap:()=>showDialog<void>(context:context,builder:(_)=>_PhotoViewer(photos:_photos,initial:i)),child:Image.asset(_photos[i],fit:BoxFit.cover))),Positioned(bottom:18,right:20,child:Container(padding:const EdgeInsets.symmetric(horizontal:12,vertical:7),decoration:BoxDecoration(color:Colors.black54,borderRadius:BorderRadius.circular(25)),child:Text('${_photo+1} / ${_photos.length}  · 点击看大图',style:const TextStyle(color:Colors.white,fontSize:11))))])),
-      ),
-      SliverToBoxAdapter(child:Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:820),child:Padding(padding:const EdgeInsets.all(24),child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
-        Row(children:[Container(padding:const EdgeInsets.symmetric(horizontal:10,vertical:5),decoration:BoxDecoration(color:context.colors.primary.withValues(alpha:.1),borderRadius:BorderRadius.circular(20)),child:Text('${p.kind==ListingKind.sale?'出售':'出租'} · ${p.type}',style:TextStyle(fontSize:11,color:context.colors.primary,fontWeight:FontWeight.w600))),const Spacer(),const DemoBadge()]),
-        const SizedBox(height:16),Text(p.formattedPrice,style:const TextStyle(fontSize:34,fontWeight:FontWeight.w800,letterSpacing:-1)),const SizedBox(height:7),Text(p.address,style:const TextStyle(fontSize:21,fontWeight:FontWeight.w600)),const SizedBox(height:7),Text(p.area,style:TextStyle(fontSize:13,color:context.colors.onSurfaceVariant)),
-        const SizedBox(height:24),Container(padding:const EdgeInsets.all(20),width:double.infinity,decoration:BoxDecoration(color:context.colors.surface,borderRadius:BorderRadius.circular(20)),child:PropertyFacts(property:p)),
-        const SizedBox(height:28),const Text('家的样子',style:TextStyle(fontSize:20,fontWeight:FontWeight.w700)),const SizedBox(height:12),Text('明亮的生活空间，舒适的居住尺度。这里展示的是新悠居的房源浏览体验，支持图片浏览与收藏。',style:TextStyle(fontSize:13,height:1.9,color:context.colors.onSurfaceVariant)),
-        const SizedBox(height:22),Container(padding:const EdgeInsets.all(16),decoration:BoxDecoration(color:context.colors.primary.withValues(alpha:.06),borderRadius:BorderRadius.circular(16)),child:Text('演示说明：价格、地址、位置及物业属性为界面样例，不构成真实挂牌信息。照片来自你提供的参考视频，并不代表当前样例物业。AMPRE、学校、新闻及经纪联系尚未接入。',style:TextStyle(fontSize:11,height:1.8,color:context.colors.onSurfaceVariant))),
-        const SizedBox(height:25),..._photos.skip(1).map((image)=>Padding(padding:const EdgeInsets.only(bottom:14),child:ClipRRect(borderRadius:BorderRadius.circular(20),child:Image.asset(image,width:double.infinity,fit:BoxFit.cover)))),
-      ]))))),
-    ]),
-    bottomNavigationBar:SafeArea(top:false,child:Padding(padding:const EdgeInsets.fromLTRB(24,12,24,14),child:FilledButton.icon(onPressed:_favorite,style:FilledButton.styleFrom(padding:const EdgeInsets.all(17)),icon:Icon(_saved?Icons.favorite_rounded:Icons.favorite_border_rounded),label:Text(_saved?'已收藏 · 点击取消':'收藏这套房源')))),
-  );}
+  State<PropertyPage> createState() => _PropertyPageState();
 }
 
-class _PhotoViewer extends StatefulWidget {
-  const _PhotoViewer({required this.photos,required this.initial});final List<String> photos;final int initial;
+class _PropertyPageState extends State<PropertyPage> {
+  late final controller = PageController(
+    initialPage: widget.initial < 0 ? 0 : widget.initial,
+  );
+  List<Property> get properties => widget.properties;
+  AppState get state => widget.state;
+  VoidCallback get onMap => widget.onMap;
   @override
-  State<_PhotoViewer> createState()=>_PhotoViewerState();
+  void dispose() {
+    controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text('${properties.length} 套结果 · 左右滑动'),
+      actions: [TextButton(onPressed: onMap, child: const Text('查看地图'))],
+    ),
+    body: PageView.builder(
+      controller: controller,
+      itemCount: properties.length,
+      itemBuilder: (_, i) => ListView(
+        padding: const EdgeInsets.all(20),
+        children: [
+          PropertyCard(property: properties[i], state: state, onOpen: () {}),
+          if (properties[i].locked)
+            FilledButton(
+              onPressed: () => notice(context, '登录服务等待 API 契约确认；当前无法解锁。'),
+              child: const Text('登录后查看'),
+            )
+          else
+            const Text('房源详情\n\n真实描述、图库及更多属性需由 API 提供。当前样例仅用于界面评审。'),
+        ],
+      ),
+    ),
+  );
 }
-class _PhotoViewerState extends State<_PhotoViewer> {
-  late final PageController _controller;
+
+class FilterSheet extends StatefulWidget {
+  const FilterSheet({super.key, required this.initial});
+  final Query initial;
   @override
-  void initState(){super.initState();_controller=PageController(initialPage:widget.initial);}
+  State<FilterSheet> createState() => _FilterSheetState();
+}
+
+class _FilterSheetState extends State<FilterSheet> {
+  late ListingKind kind = widget.initial.kind;
+  late String status = widget.initial.status, sort = widget.initial.sort;
+  late String? category = widget.initial.category,
+      city = widget.initial.city,
+      community = widget.initial.community,
+      type = widget.initial.type;
+  late int beds = widget.initial.beds,
+      baths = widget.initial.baths,
+      parking = widget.initial.parking;
+  late final minimum = TextEditingController(
+    text: widget.initial.minPrice?.toStringAsFixed(0),
+  );
+  late final maximum = TextEditingController(
+    text: widget.initial.maxPrice?.toStringAsFixed(0),
+  );
+  String? validation;
   @override
-  void dispose(){_controller.dispose();super.dispose();}
+  void dispose() {
+    minimum.dispose();
+    maximum.dispose();
+    super.dispose();
+  }
+
+  Widget choices(
+    String label,
+    List<String> values,
+    String? selected,
+    ValueChanged<String?> change, {
+    bool all = true,
+  }) => Padding(
+    padding: const EdgeInsets.only(bottom: 20),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label, style: const TextStyle(fontWeight: FontWeight.w600)),
+        const SizedBox(height: 6),
+        Wrap(
+          spacing: 8,
+          children: [
+            if (all)
+              ChoiceChip(
+                label: const Text('不限'),
+                selected: selected == null,
+                onSelected: (_) => setState(() => change(null)),
+              ),
+            ...values.map(
+              (v) => ChoiceChip(
+                label: Text(v),
+                selected: selected == v,
+                onSelected: (_) => setState(() => change(v)),
+              ),
+            ),
+          ],
+        ),
+      ],
+    ),
+  );
   @override
-  Widget build(BuildContext context)=>Dialog.fullscreen(backgroundColor:Colors.black,child:Stack(children:[PageView.builder(controller:_controller,itemCount:widget.photos.length,itemBuilder:(_,i)=>InteractiveViewer(child:Center(child:Image.asset(widget.photos[i],fit:BoxFit.contain)))),SafeArea(child:Align(alignment:Alignment.topRight,child:IconButton(tooltip:'关闭图片',onPressed:()=>Navigator.pop(context),icon:const Icon(Icons.close_rounded,color:Colors.white))))]));
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+    child: SizedBox(
+      height: MediaQuery.sizeOf(context).height * .88,
+      child: Column(
+        children: [
+          ListTile(
+            title: const Text('筛选房源'),
+            trailing: TextButton(
+              onPressed: () => Navigator.pop(context, const Query()),
+              child: const Text('重置'),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                if (widget.initial.latitude != null)
+                  const Text('当前使用附近 5km；选择市政将改为区域搜索。'),
+                choices(
+                  '物业类别',
+                  ['Freehold', 'Condo', 'Commercial'],
+                  category,
+                  (v) => category = v,
+                ),
+                choices(
+                  '交易',
+                  ['出售', '出租'],
+                  kind == ListingKind.sale ? '出售' : '出租',
+                  (v) => kind = v == '出售' ? ListingKind.sale : ListingKind.rent,
+                  all: false,
+                ),
+                choices(
+                  '状态',
+                  ['Active', 'Sold', 'Delisted'],
+                  status,
+                  (v) => status = v!,
+                  all: false,
+                ),
+                // Region choices are development-only until the API supplies taxonomy.
+                TextFormField(
+                  initialValue: city,
+                  decoration: const InputDecoration(labelText: '一级市政'),
+                  onChanged: (v) {
+                    city = v.trim().isEmpty ? null : v.trim();
+                    community = null;
+                  },
+                ),
+                const SizedBox(height: 12),
+                TextFormField(
+                  key: ValueKey(city),
+                  initialValue: community,
+                  decoration: const InputDecoration(labelText: '二级社区'),
+                  onChanged: (v) =>
+                      community = v.trim().isEmpty ? null : v.trim(),
+                ),
+                const SizedBox(height: 20),
+                choices(
+                  '房屋类型',
+                  ['独立屋', '半独立屋', '联排别墅', '公寓', '商业物业'],
+                  type,
+                  (v) => type = v,
+                ),
+                Row(
+                  children: [
+                    Expanded(
+                      child: TextField(
+                        controller: minimum,
+                        keyboardType: TextInputType.number,
+                        decoration: InputDecoration(
+                          labelText: kind == ListingKind.rent ? '最低月租' : '最低价格',
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: TextField(
+                        controller: maximum,
+                        keyboardType: TextInputType.number,
+                        decoration: const InputDecoration(labelText: '最高价格'),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                choices(
+                  '卧室至少',
+                  ['0', '1', '2', '3', '4', '5'],
+                  '$beds',
+                  (v) => beds = int.parse(v!),
+                  all: false,
+                ),
+                choices(
+                  '卫生间至少',
+                  ['0', '1', '2', '3', '4'],
+                  '$baths',
+                  (v) => baths = int.parse(v!),
+                  all: false,
+                ),
+                choices(
+                  '停车位至少',
+                  ['0', '1', '2', '3'],
+                  '$parking',
+                  (v) => parking = int.parse(v!),
+                  all: false,
+                ),
+                choices(
+                  '排序',
+                  ['价格低到高', '价格高到低', '卧室多到少'],
+                  switch (sort) {
+                    'priceDesc' => '价格高到低',
+                    'bedsDesc' => '卧室多到少',
+                    _ => '价格低到高',
+                  },
+                  (v) => sort = switch (v) {
+                    '价格高到低' => 'priceDesc',
+                    '卧室多到少' => 'bedsDesc',
+                    _ => 'priceAsc',
+                  },
+                  all: false,
+                ),
+                if (validation != null)
+                  Text(
+                    validation!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.all(16),
+            child: FilledButton(
+              key: const Key('apply-filters'),
+              onPressed: () {
+                final min = double.tryParse(minimum.text),
+                    max = double.tryParse(maximum.text);
+                if ((minimum.text.isNotEmpty &&
+                        (min == null || !min.isFinite || min < 0)) ||
+                    (maximum.text.isNotEmpty &&
+                        (max == null || !max.isFinite || max < 0)) ||
+                    (min != null && max != null && min > max)) {
+                  setState(() => validation = '请输入有效价格，最低价格不可超过最高价格。');
+                  return;
+                }
+                Navigator.pop(
+                  context,
+                  Query(
+                    text: widget.initial.text,
+                    kind: kind,
+                    category: category,
+                    status: status,
+                    city: city,
+                    community: community,
+                    type: type,
+                    minPrice: min,
+                    maxPrice: max,
+                    beds: beds,
+                    baths: baths,
+                    parking: parking,
+                    sort: sort,
+                    latitude: city == null ? widget.initial.latitude : null,
+                    longitude: city == null ? widget.initial.longitude : null,
+                  ),
+                );
+              },
+              child: const Text('应用筛选'),
+            ),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+class AgentPage extends StatefulWidget {
+  const AgentPage({
+    super.key,
+    required this.state,
+    required this.onOpen,
+    required this.onMap,
+  });
+  final AppState state;
+  final void Function(Property, List<Property>) onOpen;
+  final ValueChanged<List<Property>> onMap;
+  @override
+  State<AgentPage> createState() => _AgentPageState();
+}
+
+class _AgentPageState extends State<AgentPage> {
+  final scaffold = GlobalKey<ScaffoldState>();
+  final input = TextEditingController();
+  final scroll = ScrollController();
+  String id = DateTime.now().microsecondsSinceEpoch.toString();
+  List<String> messages = [];
+  List<Property> results = [];
+  bool busy = false;
+  int generation = 0;
+  String? error;
+  @override
+  void dispose() {
+    input.dispose();
+    scroll.dispose();
+    super.dispose();
+  }
+
+  Future<void> send(String text) async {
+    if (busy || text.trim().isEmpty) return;
+    final request = ++generation;
+    setState(() {
+      busy = true;
+      error = null;
+      messages.add(text.trim());
+      input.clear();
+      results = [];
+    });
+    widget.state.saveConversation(id, messages);
+    try {
+      final list = await widget.state.repository.ask(text);
+      if (mounted && request == generation) {
+        setState(() {
+          results = list;
+          busy = false;
+        });
+      }
+    } catch (e) {
+      if (mounted && request == generation) {
+        setState(() {
+          error = e.toString();
+          busy = false;
+        });
+      }
+    }
+    if (mounted && scroll.hasClients) {
+      scroll.animateTo(
+        scroll.position.maxScrollExtent,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    key: scaffold,
+    drawerEdgeDragWidth: 32,
+    drawer: Drawer(
+      child: SafeArea(
+        child: ListView(
+          children: [
+            const ListTile(title: Text('对话历史 · 保存在此设备')),
+            ListTile(
+              leading: const Icon(Icons.add),
+              title: const Text('新对话'),
+              onTap: () {
+                setState(() {
+                  generation++;
+                  busy = false;
+                  id = DateTime.now().microsecondsSinceEpoch.toString();
+                  messages = [];
+                  results = [];
+                  error = null;
+                });
+                Navigator.pop(context);
+              },
+            ),
+            ...widget.state.conversations.map(
+              (c) => ListTile(
+                title: Text(
+                  c.messages.firstOrNull ?? '新对话',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                onTap: () {
+                  setState(() {
+                    generation++;
+                    busy = false;
+                    id = c.id;
+                    messages = List.of(c.messages);
+                    results = [];
+                    error = null;
+                  });
+                  Navigator.pop(context);
+                },
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.all(16),
+              child: Text('登录后同步需接入账号 API。当前没有登录或云同步。'),
+            ),
+          ],
+        ),
+      ),
+    ),
+    body: Column(
+      children: [
+        Row(
+          children: [
+            IconButton(
+              tooltip: '对话历史',
+              onPressed: () => scaffold.currentState!.openDrawer(),
+              icon: const Icon(Icons.menu),
+            ),
+            const Text('Youju Agent'),
+            const Spacer(),
+            IconButton(
+              tooltip: '新对话',
+              onPressed: () {
+                setState(() {
+                  generation++;
+                  busy = false;
+                  id = DateTime.now().microsecondsSinceEpoch.toString();
+                  messages = [];
+                  results = [];
+                  error = null;
+                });
+              },
+              icon: const Icon(Icons.edit_square),
+            ),
+          ],
+        ),
+        Expanded(
+          child: ListView(
+            controller: scroll,
+            padding: const EdgeInsets.all(20),
+            children: [
+              if (messages.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 44),
+                  child: Text(
+                    '想在哪里，\n开启下一段生活？',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ...messages.map(
+                (m) => Align(
+                  alignment: Alignment.centerRight,
+                  child: Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Text(m),
+                    ),
+                  ),
+                ),
+              ),
+              if (widget.state.mock && messages.isNotEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 16),
+                  child: Text('开发样例回复 · 未执行 AI 推理；以下为固定 UI 样例，不代表问题的真实搜索结果。'),
+                ),
+              if (busy) const Center(child: CircularProgressIndicator()),
+              if (error != null)
+                StateMessage(title: 'Agent 暂不可用', detail: error!),
+              ...results
+                  .take(2)
+                  .map(
+                    (p) => PropertyCard(
+                      property: p,
+                      state: widget.state,
+                      onOpen: () => widget.onOpen(p, results),
+                    ),
+                  ),
+              if (results.isNotEmpty)
+                Wrap(
+                  spacing: 12,
+                  children: [
+                    OutlinedButton(
+                      onPressed: () => showModalBottomSheet<void>(
+                        context: context,
+                        isScrollControlled: true,
+                        useSafeArea: true,
+                        builder: (_) => SizedBox(
+                          height: MediaQuery.sizeOf(context).height * .8,
+                          child: ListView(
+                            padding: const EdgeInsets.all(20),
+                            children: results
+                                .map(
+                                  (p) => PropertyCard(
+                                    property: p,
+                                    state: widget.state,
+                                    onOpen: () {
+                                      Navigator.pop(context);
+                                      widget.onOpen(p, results);
+                                    },
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                      ),
+                      child: Text('查看全部 (${results.length})'),
+                    ),
+                    TextButton(
+                      onPressed: () => widget.onMap(results),
+                      child: const Text('查看地图'),
+                    ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Row(
+            children: [
+              for (final q in ['Toronto 百万以内', '地铁附近两居室', '适合家庭的三卧'])
+                Padding(
+                  padding: const EdgeInsets.only(right: 8),
+                  child: ActionChip(
+                    label: Text(q),
+                    onPressed: busy ? null : () => send(q),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
+          child: TextField(
+            controller: input,
+            onSubmitted: send,
+            decoration: InputDecoration(
+              hintText: '描述你的理想居所',
+              suffixIcon: IconButton(
+                tooltip: '发送',
+                onPressed: busy ? null : () => send(input.text),
+                icon: const Icon(Icons.arrow_upward),
+              ),
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+class NewsPage extends StatefulWidget {
+  const NewsPage({super.key, required this.state});
+  final AppState state;
+  @override
+  State<NewsPage> createState() => _NewsPageState();
+}
+
+class _NewsPageState extends State<NewsPage> {
+  late Future<List<NewsItem>> future = widget.state.repository.news();
+  bool english = false;
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      Row(
+        children: [
+          const Expanded(child: Text('新闻', style: TextStyle(fontSize: 28))),
+          FilterChip(
+            label: const Text('English'),
+            selected: english,
+            onSelected: (v) => setState(() => english = v),
+          ),
+        ],
+      ),
+      const SizedBox(height: 24),
+      FutureBuilder<List<NewsItem>>(
+        future: future,
+        builder: (_, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return StateMessage(
+              title: '新闻暂不可用',
+              detail: '${snap.error}',
+              retry: () =>
+                  setState(() => future = widget.state.repository.news()),
+            );
+          }
+          if (snap.data!.isEmpty) {
+            return const StateMessage(title: '暂无新闻', detail: '稍后再来看看。');
+          }
+          return Column(
+            children: snap.data!
+                .map(
+                  (n) => Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            english ? n.titleEn : n.titleZh,
+                            style: const TextStyle(fontSize: 20),
+                          ),
+                          const SizedBox(height: 12),
+                          Text(english ? n.summaryEn : n.summaryZh),
+                          TextButton.icon(
+                            onPressed: n.source == null
+                                ? null
+                                : () async {
+                                    final source = n.source!;
+                                    if (source.scheme != 'https' ||
+                                        !await launchUrl(
+                                          source,
+                                          mode: LaunchMode.externalApplication,
+                                        )) {
+                                      if (context.mounted) {
+                                        notice(context, '无法打开原文链接');
+                                      }
+                                    }
+                                  },
+                            icon: const Icon(Icons.open_in_new),
+                            label: const Text('阅读原文'),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                )
+                .toList(),
+          );
+        },
+      ),
+    ],
+  );
+}
+
+class ToolsPage extends StatefulWidget {
+  const ToolsPage({
+    super.key,
+    required this.state,
+    required this.onOpen,
+    required this.onSchools,
+  });
+  final AppState state;
+  final void Function(Property, List<Property>) onOpen;
+  final VoidCallback onSchools;
+  @override
+  State<ToolsPage> createState() => _ToolsPageState();
+}
+
+class _ToolsPageState extends State<ToolsPage> {
+  late Future<List<Property>> saved;
+  @override
+  void initState() {
+    super.initState();
+    refresh();
+    widget.state.addListener(refresh);
+  }
+
+  void refresh() {
+    final ids = Set<String>.of(widget.state.favorites);
+    saved = widget.state.repository.properties(Query(ids: ids));
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(refresh);
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListView(
+    padding: const EdgeInsets.all(20),
+    children: [
+      const Text('生活工具', style: TextStyle(fontSize: 28)),
+      const SizedBox(height: 20),
+      for (final item in [
+        (Icons.calculate_outlined, '房贷计算'),
+        (Icons.receipt_long_outlined, '土地转让税'),
+        (Icons.layers_outlined, '社区边界'),
+        (Icons.school_outlined, '学校排名'),
+      ])
+        ListTile(
+          leading: Icon(item.$1),
+          title: Text(item.$2),
+          trailing: const Icon(Icons.chevron_right),
+          onTap: item.$2 == '学校排名'
+              ? widget.onSchools
+              : () => showModalBottomSheet<void>(
+                  context: context,
+                  builder: (_) => StateMessage(
+                    title: item.$2,
+                    detail: '基础入口已就绪。计算规则、税率或边界数据需经确认的 API 提供，当前不可用。',
+                  ),
+                ),
+        ),
+      const Divider(height: 40),
+      const Text('收藏', style: TextStyle(fontSize: 24)),
+      const SizedBox(height: 8),
+      const Text('游客收藏保存在此设备；账号同步等待 API 接入。'),
+      const SizedBox(height: 20),
+      FutureBuilder<List<Property>>(
+        future: saved,
+        builder: (_, snap) {
+          if (snap.connectionState != ConnectionState.done) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          if (snap.hasError) {
+            return StateMessage(title: '收藏暂不可用', detail: '${snap.error}');
+          }
+          if (snap.data!.isEmpty) {
+            return const StateMessage(
+              title: '留住心动的家',
+              detail: '点击房源卡片或详情页的爱心，保存到这里。',
+            );
+          }
+          return Column(
+            children: snap.data!
+                .map(
+                  (p) => PropertyCard(
+                    property: p,
+                    state: widget.state,
+                    onOpen: () => widget.onOpen(p, snap.data!),
+                  ),
+                )
+                .toList(),
+          );
+        },
+      ),
+    ],
+  );
 }
