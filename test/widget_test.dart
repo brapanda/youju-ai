@@ -45,7 +45,9 @@ void main() {
     (t) async {
       await mount(t, mock: false);
       expect(
-        t.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+        t
+            .widget<GlassNavigationBar>(find.byType(GlassNavigationBar))
+            .selectedIndex,
         2,
       );
       expect(find.text('暂时无法加载市场'), findsOneWidget);
@@ -58,7 +60,7 @@ void main() {
     for (final label in ['Agent', '地图', '市场', '新闻', '工具/收藏']) {
       await t.tap(
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(GlassNavigationBar),
           matching: find.text(label),
         ),
       );
@@ -74,7 +76,9 @@ void main() {
     await t.pumpAndSettle();
     expect(state.theme, ThemeMode.dark);
     expect(
-      t.widget<NavigationBar>(find.byType(NavigationBar)).selectedIndex,
+      t
+          .widget<GlassNavigationBar>(find.byType(GlassNavigationBar))
+          .selectedIndex,
       2,
     );
     await state.flush();
@@ -128,7 +132,7 @@ void main() {
       final state = await mount(t);
       await t.tap(
         find.descendant(
-          of: find.byType(NavigationBar),
+          of: find.byType(GlassNavigationBar),
           matching: find.text('Agent'),
         ),
       );
@@ -146,6 +150,75 @@ void main() {
       await t.tap(find.byTooltip('对话历史'));
       await t.pumpAndSettle();
       expect(find.text('对话历史 · 保存在此设备'), findsOneWidget);
+    },
+  );
+  testWidgets(
+    'curated modules show on launch without choosing a search preset',
+    (t) async {
+      await mount(t);
+      expect(find.byType(PropertyCarousel), findsOneWidget);
+      expect(find.text('为你推荐'), findsOneWidget);
+      expect(find.text(r'$649,000'), findsWidgets);
+      expect(find.byKey(const Key('market-category-condo')), findsOneWidget);
+      expect(find.text('城市公寓'), findsWidgets);
+      expect(find.byType(SmallPropertyCard), findsWidgets);
+    },
+  );
+  testWidgets('navigation selection animates between destinations', (t) async {
+    await mount(t);
+    final before = t
+        .getTopLeft(find.byKey(const Key('navigation-selection')))
+        .dx;
+    await t.tap(find.byKey(const Key('nav-1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    final during = t
+        .getTopLeft(find.byKey(const Key('navigation-selection')))
+        .dx;
+    await t.pumpAndSettle();
+    final after = t
+        .getTopLeft(find.byKey(const Key('navigation-selection')))
+        .dx;
+    expect(before, greaterThan(during));
+    expect(during, greaterThan(after));
+  });
+  testWidgets(
+    'Agent history pushes the full foreground and supports edge swipe',
+    (t) async {
+      await mount(t);
+      await t.tap(find.byKey(const Key('nav-0')));
+      await t.pumpAndSettle();
+      final panel = find.byKey(const Key('agent-moving-surface'));
+      expect(t.getTopLeft(panel).dx, 0);
+      await t.tap(find.byTooltip('对话历史'));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(panel).dx, greaterThan(250));
+      expect(find.byType(Drawer), findsNothing);
+      await t.tapAt(Offset(t.getTopLeft(panel).dx + 20, 100));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(panel).dx, 0);
+      await t.dragFrom(const Offset(2, 250), const Offset(280, 0));
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(panel).dx, greaterThan(250));
+    },
+  );
+  testWidgets(
+    'Agent input expands and stays above keyboard without duplicate inset',
+    (t) async {
+      await mount(t, size: const Size(320, 640));
+      await t.tap(find.byKey(const Key('nav-0')));
+      await t.pumpAndSettle();
+      final composer = find.byKey(const Key('agent-composer'));
+      final idle = t.getSize(composer).height;
+      expect(idle, greaterThan(85));
+      await t.tap(find.byKey(const Key('agent-input')));
+      t.view.viewInsets = const FakeViewPadding(bottom: 280);
+      addTearDown(t.view.resetViewInsets);
+      await t.pumpAndSettle();
+      expect(t.getSize(composer).height, greaterThan(idle));
+      expect(t.getBottomLeft(composer).dy, lessThanOrEqualTo(360));
+      expect(find.byType(GlassNavigationBar), findsNothing);
+      expect(t.takeException(), isNull);
     },
   );
 }

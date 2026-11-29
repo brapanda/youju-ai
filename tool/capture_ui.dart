@@ -7,11 +7,18 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences_platform_interface/in_memory_shared_preferences_async.dart';
 import 'package:shared_preferences_platform_interface/shared_preferences_async_platform_interface.dart';
 import 'package:youju_ai/main.dart';
+import 'package:youju_ai/ui.dart';
 import 'package:youju_ai/data/app_state.dart';
 import 'package:youju_ai/data/repository.dart';
 
 void main() {
-  for (final variant in ['market-light', 'market-dark']) {
+  for (final variant in [
+    'market-light',
+    'market-dark',
+    'agent',
+    'agent-history',
+    'agent-keyboard',
+  ]) {
     testWidgets('capture $variant', (t) async {
       SharedPreferencesAsyncPlatform.instance =
           InMemorySharedPreferencesAsync.withData({
@@ -39,10 +46,10 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
-      if (variant == 'agent') {
+      if (variant.startsWith('agent')) {
         await t.tap(
           find.descendant(
-            of: find.byType(NavigationBar),
+            of: find.byType(GlassNavigationBar),
             matching: find.text('Agent'),
           ),
         );
@@ -54,6 +61,16 @@ void main() {
             key.currentContext!,
           ),
         );
+      }
+      if (variant == 'agent-history') {
+        await t.tap(find.byTooltip('对话历史'));
+        await t.pumpAndSettle();
+      }
+      if (variant == 'agent-keyboard') {
+        await t.tap(find.byKey(const Key('agent-input')));
+        t.view.viewInsets = const FakeViewPadding(bottom: 300);
+        addTearDown(t.view.resetViewInsets);
+        await t.pumpAndSettle();
       }
       await t.pump(const Duration(milliseconds: 500));
       await t.pumpAndSettle();

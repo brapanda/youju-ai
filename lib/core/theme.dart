@@ -6,37 +6,94 @@ ThemeData youjuTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(seedColor: mint, brightness: brightness)
       .copyWith(
-        primary: dark ? const Color(0xFF42C9A2) : mint,
-        surface: dark ? const Color(0xFF000000) : Colors.white,
-        onSurface: dark ? const Color(0xFFECECEC) : const Color(0xFF171717),
+        primary: dark ? const Color(0xFF87D7BE) : const Color(0xFF147A60),
+        surface: dark ? const Color(0xFF14161B) : const Color(0xFFFAFAFA),
+        onSurface: dark ? const Color(0xFFF0F0F2) : const Color(0xFF202329),
         onSurfaceVariant: dark
-            ? const Color(0xFFA6A6A6)
-            : const Color(0xFF707070),
+            ? const Color(0xFF9EA4AE)
+            : const Color(0xFF737984),
         outlineVariant: dark
-            ? const Color(0xFF303030)
-            : const Color(0xFFE8E8E8),
+            ? const Color(0xFF34373D)
+            : const Color(0xFFE0E3E5),
       );
-  return ThemeData(
-    useMaterial3: true,
+  final base = ThemeData(brightness: brightness, useMaterial3: true);
+  return base.copyWith(
     colorScheme: scheme,
-    scaffoldBackgroundColor: scheme.surface,
-    fontFamily: 'NotoSansSC',
+    scaffoldBackgroundColor: Colors.transparent,
+    textTheme: base.textTheme
+        .apply(
+          fontFamily: 'NotoSansSC',
+          bodyColor: scheme.onSurface,
+          displayColor: scheme.onSurface,
+        )
+        .copyWith(
+          bodyMedium: TextStyle(
+            fontFamily: 'NotoSansSC',
+            fontSize: 14,
+            height: 1.45,
+            color: scheme.onSurface,
+          ),
+          bodySmall: TextStyle(
+            fontFamily: 'NotoSansSC',
+            fontSize: 12,
+            height: 1.4,
+            color: scheme.onSurfaceVariant,
+          ),
+          titleLarge: TextStyle(
+            fontFamily: 'NotoSansSC',
+            fontSize: 22,
+            fontWeight: FontWeight.w600,
+            height: 1.3,
+            color: scheme.onSurface,
+          ),
+        ),
     appBarTheme: AppBarTheme(
-      backgroundColor: scheme.surface,
+      backgroundColor: Colors.transparent,
       scrolledUnderElevation: 0,
+      titleTextStyle: TextStyle(
+        fontFamily: 'NotoSansSC',
+        fontSize: 21,
+        fontWeight: FontWeight.w600,
+        color: scheme.onSurface,
+      ),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: dark ? const Color(0xFF171717) : const Color(0xFFF5F5F5),
+      fillColor: dark
+          ? Colors.white.withValues(alpha: .04)
+          : Colors.white.withValues(alpha: .7),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(18),
         borderSide: BorderSide.none,
       ),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+      hintStyle: TextStyle(color: scheme.onSurfaceVariant, fontSize: 14),
     ),
-    navigationBarTheme: NavigationBarThemeData(
+    cardTheme: CardThemeData(
+      color: dark ? const Color(0xFF23252B) : Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(22),
+        side: BorderSide(color: scheme.outlineVariant.withValues(alpha: .6)),
+      ),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: IconButton.styleFrom(foregroundColor: scheme.onSurface),
+    ),
+    dividerTheme: DividerThemeData(
+      color: scheme.outlineVariant.withValues(alpha: .6),
+      thickness: .6,
+    ),
+    bottomSheetTheme: BottomSheetThemeData(
       backgroundColor: scheme.surface,
-      indicatorColor: mint.withValues(alpha: .14),
-      height: 72,
+      showDragHandle: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    snackBarTheme: SnackBarThemeData(
+      behavior: SnackBarBehavior.floating,
+      backgroundColor: dark ? const Color(0xFF34373D) : const Color(0xFF30343B),
     ),
     dividerColor: scheme.outlineVariant,
   );

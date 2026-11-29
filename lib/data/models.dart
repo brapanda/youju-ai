@@ -56,8 +56,19 @@ class Query {
 }
 
 class MarketModule {
-  const MarketModule(this.type, this.layout, this.order, this.visible);
+  const MarketModule(
+    this.type,
+    this.layout,
+    this.order,
+    this.visible, {
+    this.title = '',
+    this.subtitle = '',
+    this.category = 'featured',
+    this.query,
+  });
   final String type, layout;
+  final String title, subtitle, category;
+  final Query? query;
   final int order;
   final bool visible;
 }

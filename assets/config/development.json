@@ -2,9 +2,10 @@
   "propertyClusterThreshold": 20,
   "schoolClusterThreshold": 10,
   "marketCards": [
-    {"type": "presets", "layout": "chips", "order": 0, "visible": true},
-    {"type": "properties", "layout": "featured", "order": 1, "visible": true},
-    {"type": "agent", "layout": "banner", "order": 2, "visible": true},
-    {"type": "schools", "layout": "banner", "order": 3, "visible": true}
+    {"type":"properties","layout":"carousel","order":0,"visible":true,"title":"为你推荐","subtitle":"多伦多及周边 · 开发精选","developmentPreset":"featured"},
+    {"type":"properties","layout":"horizontal","order":1,"visible":true,"title":"城市公寓","subtitle":"让通勤与生活，都近一点","category":"condo","developmentPreset":"condos"},
+    {"type":"properties","layout":"table","order":2,"visible":true,"title":"留给家人的空间","subtitle":"三卧及以上 · 开发精选","category":"family","developmentPreset":"family"},
+    {"type":"properties","layout":"masonry","order":3,"visible":true,"title":"社区里的好生活","subtitle":"不同街区，不同生活方式","developmentPreset":"featured"},
+    {"type":"properties","layout":"table","order":4,"visible":true,"title":"租一处喜欢的家","subtitle":"月租房源 · 开发精选","category":"rent","developmentPreset":"rentals"}
   ]
 }

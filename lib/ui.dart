@@ -6,6 +6,12 @@ import 'core/catalog.dart';
 import 'data/app_state.dart';
 import 'data/models.dart';
 import 'features/map/property_map.dart';
+import 'features/market/market_page.dart';
+import 'features/agent/agent_page.dart';
+import 'widgets/glass.dart';
+export 'features/agent/agent_page.dart';
+export 'features/market/market_page.dart';
+export 'widgets/glass.dart';
 
 class AppShell extends StatefulWidget {
   const AppShell({super.key, required this.state});
@@ -131,306 +137,156 @@ class _AppShellState extends State<AppShell> {
     );
   }
 
+  final navigationKey = GlobalKey();
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Youju', style: TextStyle(fontWeight: FontWeight.w700)),
-      actions: [
-        PopupMenuButton<ThemeMode>(
-          key: const Key('theme-toggle'),
-          tooltip: '外观',
-          icon: const Icon(Icons.contrast),
-          initialValue: state.theme,
-          onSelected: state.setTheme,
-          itemBuilder: (_) => const [
-            PopupMenuItem(value: ThemeMode.system, child: Text('跟随系统')),
-            PopupMenuItem(value: ThemeMode.light, child: Text('浅色')),
-            PopupMenuItem(value: ThemeMode.dark, child: Text('深色')),
-          ],
-        ),
-      ],
-    ),
-    body: SafeArea(
-      child: Column(
-        children: [
-          if (state.mock)
-            const MaterialBanner(
-              content: Text(
-                'DEVELOPMENT MOCK · 合成样例，非真实房源',
-                style: TextStyle(fontSize: 11),
-              ),
-              actions: [SizedBox.shrink()],
-            ),
-          if (state.storageError != null)
-            Text(
-              state.storageError!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          Expanded(
-            child: switch (tab) {
-              0 => AgentPage(
-                state: state,
-                onOpen: (p, list) => open(p, list),
-                onMap: mapResults,
-              ),
-              1 => Column(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    child: Row(
-                      children: [
-                        Expanded(child: Text(locationLabel)),
-                        IconButton(
-                          onPressed: filters,
-                          tooltip: '筛选房源',
-                          icon: const Icon(Icons.tune),
-                        ),
-                        FilterChip(
-                          label: const Text('学校'),
-                          selected: schoolMode,
-                          onSelected: (v) => setState(() => schoolMode = v),
-                        ),
-                      ],
-                    ),
-                  ),
-                  Expanded(
-                    child: PropertyMap(
-                      properties: properties,
-                      query: query,
-                      config: config,
-                      state: state,
-                      schools: schoolMode,
-                      onOpen: open,
-                      onSchoolProperties: (school) {
-                        // Exact catchment matching needs the confirmed API; never substitute a radius.
-                        notice(context, '学区房查询需已确认的学校边界 API。');
-                      },
-                    ),
-                  ),
-                  if (loading) const LinearProgressIndicator(),
-                  if (error != null)
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Text(error!),
-                    ),
-                ],
-              ),
-              2 => market(),
-              3 => NewsPage(state: state),
-              _ => ToolsPage(
-                state: state,
-                onOpen: (p, list) => open(p, list),
-                onSchools: () => setState(() {
-                  tab = 1;
-                  schoolMode = true;
-                }),
-              ),
-            },
-          ),
-        ],
-      ),
-    ),
-    bottomNavigationBar: NavigationBar(
+  Widget build(BuildContext context) {
+    final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final navigation = GlassNavigationBar(
+      key: navigationKey,
       selectedIndex: tab,
-      onDestinationSelected: (i) => setState(() => tab = i),
-      destinations: const [
-        NavigationDestination(
-          icon: Icon(Icons.auto_awesome_outlined),
-          label: 'Agent',
-        ),
-        NavigationDestination(icon: Icon(Icons.map_outlined), label: '地图'),
-        NavigationDestination(
-          icon: Icon(Icons.storefront_outlined),
-          label: '市场',
-        ),
-        NavigationDestination(icon: Icon(Icons.article_outlined), label: '新闻'),
-        NavigationDestination(
-          icon: Icon(Icons.bookmarks_outlined),
-          label: '工具/收藏',
-        ),
-      ],
-    ),
-  );
-  Widget market() {
-    final modules = config.modules.where((m) => m.visible).toList()
-      ..sort((a, b) => a.order.compareTo(b.order));
-    return RefreshIndicator(
-      onRefresh: load,
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          const Text(
-            '发现下一处，\n属于你的生活。',
-            style: TextStyle(
-              fontSize: 30,
-              fontWeight: FontWeight.w600,
-              height: 1.45,
-            ),
-          ),
-          const SizedBox(height: 16),
-          Row(
-            children: [
-              Expanded(child: Text(locationLabel)),
-              TextButton.icon(
-                onPressed: locating ? null : locate,
-                icon: const Icon(Icons.my_location, size: 17),
-                label: Text(locating ? '定位中' : '附近 5km'),
-              ),
-            ],
-          ),
-          TextFormField(
-            key: ValueKey(query.text),
-            initialValue: query.text,
-            decoration: InputDecoration(
-              hintText: '搜索地址、社区',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: IconButton(
-                key: const Key('open-filters'),
-                onPressed: filters,
-                tooltip: '筛选',
-                icon: const Icon(Icons.tune),
-              ),
-            ),
-            onFieldSubmitted: (v) => update(query.copy(text: v)),
-          ),
-          const SizedBox(height: 16),
-          SegmentedButton<ListingKind>(
-            segments: const [
-              ButtonSegment(value: ListingKind.sale, label: Text('出售')),
-              ButtonSegment(value: ListingKind.rent, label: Text('出租')),
-            ],
-            selected: {query.kind},
-            onSelectionChanged: (v) => update(query.copy(kind: v.first)),
-          ),
-          const SizedBox(height: 24),
-          // Preset discovery is available before config/API load, always above results.
-          if (config.modules.isEmpty || modules.any((m) => m.type == 'presets'))
-            presets(),
-          if (loading)
-            const Padding(
-              padding: EdgeInsets.all(40),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          else if (error != null)
-            StateMessage(title: '暂时无法加载市场', detail: error!, retry: load)
-          else
-            ...modules
-                .where((m) => m.type != 'presets')
-                .map(
-                  (m) => switch (m.type) {
-                    'properties' => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            const Expanded(
-                              child: Text(
-                                '为你发现',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w600,
-                                ),
-                              ),
-                            ),
-                            TextButton(
-                              onPressed: () => mapResults(properties),
-                              child: const Text('查看地图'),
-                            ),
-                          ],
+      embedded: tab == 0,
+      onChanged: (i) {
+        FocusScope.of(context).unfocus();
+        setState(() => tab = i);
+      },
+    );
+    return Atmosphere(
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 560),
+          child: Scaffold(
+            backgroundColor: Colors.transparent,
+            extendBody: true,
+            resizeToAvoidBottomInset: true,
+            appBar: tab == 0 || tab == 2
+                ? null
+                : AppBar(
+                    title: Text(switch (tab) {
+                      1 => '地图',
+                      3 => '新闻',
+                      _ => '工具与收藏',
+                    }),
+                    actions: [
+                      AppearanceMenu(
+                        mode: state.theme,
+                        onChanged: state.setTheme,
+                      ),
+                    ],
+                  ),
+            body: SafeArea(
+              bottom: false,
+              child: Column(
+                children: [
+                  if (state.mock && tab != 0 && tab != 2)
+                    const DevelopmentLabel(),
+                  if (state.storageError != null)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Text(
+                        state.storageError!,
+                        style: TextStyle(
+                          fontSize: 11,
+                          color: Theme.of(context).colorScheme.error,
                         ),
-                        if (properties.isEmpty)
-                          const StateMessage(
-                            title: '暂无匹配房源',
-                            detail: '调整筛选或尝试其他区域。',
-                          ),
-                        if (m.layout == 'horizontal')
-                          SizedBox(
-                            height: 350,
-                            child: ListView(
-                              scrollDirection: Axis.horizontal,
-                              children: properties
-                                  .map(
-                                    (p) => SizedBox(
-                                      width: 280,
-                                      child: PropertyCard(
-                                        property: p,
-                                        state: state,
-                                        onOpen: () => open(p),
-                                      ),
-                                    ),
-                                  )
-                                  .toList(),
-                            ),
-                          )
-                        else
-                          ...properties.map(
-                            (p) => PropertyCard(
-                              property: p,
-                              state: state,
-                              onOpen: () => open(p),
-                            ),
-                          ),
-                      ],
-                    ),
-                    'agent' => Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(20),
-                        leading: const Icon(Icons.auto_awesome),
-                        title: const Text('不确定从哪里开始？'),
-                        subtitle: const Text('把预算、通勤与生活偏好告诉 Agent'),
-                        trailing: const Icon(Icons.arrow_forward),
-                        onTap: () => setState(() => tab = 0),
                       ),
                     ),
-                    'schools' => Card(
-                      child: ListTile(
-                        contentPadding: const EdgeInsets.all(20),
-                        leading: const Icon(Icons.school_outlined),
-                        title: const Text('从学校认识社区'),
-                        subtitle: const Text('查看排名、成绩与学区边界'),
-                        onTap: () => setState(() {
+                  Expanded(
+                    child: switch (tab) {
+                      0 => AgentPage(
+                        keyboardVisible: keyboard,
+                        state: state,
+                        onOpen: (p, list) => open(p, list),
+                        onMap: mapResults,
+                        navigation: navigation,
+                      ),
+                      1 => Padding(
+                        padding: const EdgeInsets.only(bottom: 100),
+                        child: Column(
+                          children: [
+                            Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              child: Row(
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      locationLabel,
+                                      style: const TextStyle(fontSize: 12),
+                                    ),
+                                  ),
+                                  IconButton(
+                                    onPressed: filters,
+                                    tooltip: '筛选房源',
+                                    icon: const Icon(Icons.tune),
+                                  ),
+                                  FilterChip(
+                                    label: const Text('学校'),
+                                    selected: schoolMode,
+                                    onSelected: (v) =>
+                                        setState(() => schoolMode = v),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Expanded(
+                              child: PropertyMap(
+                                properties: properties,
+                                query: query,
+                                config: config,
+                                state: state,
+                                schools: schoolMode,
+                                onOpen: open,
+                                onSchoolProperties: (_) =>
+                                    notice(context, '学区房查询需已确认的学校边界 API。'),
+                              ),
+                            ),
+                            if (loading) const LinearProgressIndicator(),
+                            if (error != null)
+                              Padding(
+                                padding: const EdgeInsets.all(12),
+                                child: Text(error!),
+                              ),
+                          ],
+                        ),
+                      ),
+                      2 => MarketPage(
+                        state: state,
+                        config: config,
+                        properties: properties,
+                        query: query,
+                        loading: loading,
+                        error: error,
+                        locationLabel: locationLabel,
+                        locating: locating,
+                        onLocate: locate,
+                        onQuery: update,
+                        onFilter: filters,
+                        onOpen: (p, list) => open(p, list),
+                        onMap: mapResults,
+                        onRefresh: load,
+                        onSaved: () => setState(() => tab = 4),
+                      ),
+                      3 => NewsPage(state: state),
+                      _ => ToolsPage(
+                        state: state,
+                        onOpen: (p, list) => open(p, list),
+                        onSchools: () => setState(() {
                           tab = 1;
                           schoolMode = true;
                         }),
                       ),
-                    ),
-                    _ => const SizedBox.shrink(),
-                  },
-                ),
-        ],
+                    },
+                  ),
+                ],
+              ),
+            ),
+            bottomNavigationBar: tab == 0 || keyboard ? null : navigation,
+          ),
+        ),
       ),
     );
   }
-
-  Widget presets() => Padding(
-    padding: const EdgeInsets.only(bottom: 24),
-    child: Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const Text('从一个想法开始', style: TextStyle(fontWeight: FontWeight.w600)),
-        const SizedBox(height: 8),
-        Wrap(
-          spacing: 8,
-          runSpacing: 4,
-          children: [
-            ActionChip(
-              label: const Text('Toronto 公寓'),
-              onPressed: () => update(const Query(city: 'Toronto', type: '公寓')),
-            ),
-            ActionChip(
-              label: const Text('百万以内'),
-              onPressed: () =>
-                  update(const Query(city: 'Toronto', maxPrice: 1000000)),
-            ),
-            ActionChip(
-              label: const Text('三卧家庭住宅'),
-              onPressed: () => update(const Query(city: 'Toronto', beds: 3)),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
 }
 
 void notice(BuildContext context, String text) =>
@@ -506,6 +362,12 @@ class FavoriteButton extends StatelessWidget {
     builder: (_, _) => IconButton.filledTonal(
       tooltip: state.favorites.contains(property.id) ? '取消收藏' : '收藏房源',
       onPressed: () => state.toggle(property),
+      iconSize: 19,
+      style: IconButton.styleFrom(
+        backgroundColor: Theme.of(
+          context,
+        ).colorScheme.surface.withValues(alpha: .7),
+      ),
       icon: Icon(
         state.favorites.contains(property.id)
             ? Icons.favorite
@@ -914,269 +776,6 @@ class _FilterSheetState extends State<FilterSheet> {
   );
 }
 
-class AgentPage extends StatefulWidget {
-  const AgentPage({
-    super.key,
-    required this.state,
-    required this.onOpen,
-    required this.onMap,
-  });
-  final AppState state;
-  final void Function(Property, List<Property>) onOpen;
-  final ValueChanged<List<Property>> onMap;
-  @override
-  State<AgentPage> createState() => _AgentPageState();
-}
-
-class _AgentPageState extends State<AgentPage> {
-  final scaffold = GlobalKey<ScaffoldState>();
-  final input = TextEditingController();
-  final scroll = ScrollController();
-  String id = DateTime.now().microsecondsSinceEpoch.toString();
-  List<String> messages = [];
-  List<Property> results = [];
-  bool busy = false;
-  int generation = 0;
-  String? error;
-  @override
-  void dispose() {
-    input.dispose();
-    scroll.dispose();
-    super.dispose();
-  }
-
-  Future<void> send(String text) async {
-    if (busy || text.trim().isEmpty) return;
-    final request = ++generation;
-    setState(() {
-      busy = true;
-      error = null;
-      messages.add(text.trim());
-      input.clear();
-      results = [];
-    });
-    widget.state.saveConversation(id, messages);
-    try {
-      final list = await widget.state.repository.ask(text);
-      if (mounted && request == generation) {
-        setState(() {
-          results = list;
-          busy = false;
-        });
-      }
-    } catch (e) {
-      if (mounted && request == generation) {
-        setState(() {
-          error = e.toString();
-          busy = false;
-        });
-      }
-    }
-    if (mounted && scroll.hasClients) {
-      scroll.animateTo(
-        scroll.position.maxScrollExtent,
-        duration: const Duration(milliseconds: 200),
-        curve: Curves.easeOut,
-      );
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    key: scaffold,
-    drawerEdgeDragWidth: 32,
-    drawer: Drawer(
-      child: SafeArea(
-        child: ListView(
-          children: [
-            const ListTile(title: Text('对话历史 · 保存在此设备')),
-            ListTile(
-              leading: const Icon(Icons.add),
-              title: const Text('新对话'),
-              onTap: () {
-                setState(() {
-                  generation++;
-                  busy = false;
-                  id = DateTime.now().microsecondsSinceEpoch.toString();
-                  messages = [];
-                  results = [];
-                  error = null;
-                });
-                Navigator.pop(context);
-              },
-            ),
-            ...widget.state.conversations.map(
-              (c) => ListTile(
-                title: Text(
-                  c.messages.firstOrNull ?? '新对话',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                onTap: () {
-                  setState(() {
-                    generation++;
-                    busy = false;
-                    id = c.id;
-                    messages = List.of(c.messages);
-                    results = [];
-                    error = null;
-                  });
-                  Navigator.pop(context);
-                },
-              ),
-            ),
-            const Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('登录后同步需接入账号 API。当前没有登录或云同步。'),
-            ),
-          ],
-        ),
-      ),
-    ),
-    body: Column(
-      children: [
-        Row(
-          children: [
-            IconButton(
-              tooltip: '对话历史',
-              onPressed: () => scaffold.currentState!.openDrawer(),
-              icon: const Icon(Icons.menu),
-            ),
-            const Text('Youju Agent'),
-            const Spacer(),
-            IconButton(
-              tooltip: '新对话',
-              onPressed: () {
-                setState(() {
-                  generation++;
-                  busy = false;
-                  id = DateTime.now().microsecondsSinceEpoch.toString();
-                  messages = [];
-                  results = [];
-                  error = null;
-                });
-              },
-              icon: const Icon(Icons.edit_square),
-            ),
-          ],
-        ),
-        Expanded(
-          child: ListView(
-            controller: scroll,
-            padding: const EdgeInsets.all(20),
-            children: [
-              if (messages.isEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 44),
-                  child: Text(
-                    '想在哪里，\n开启下一段生活？',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(fontSize: 27, fontWeight: FontWeight.w600),
-                  ),
-                ),
-              ...messages.map(
-                (m) => Align(
-                  alignment: Alignment.centerRight,
-                  child: Card(
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(m),
-                    ),
-                  ),
-                ),
-              ),
-              if (widget.state.mock && messages.isNotEmpty)
-                const Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16),
-                  child: Text('开发样例回复 · 未执行 AI 推理；以下为固定 UI 样例，不代表问题的真实搜索结果。'),
-                ),
-              if (busy) const Center(child: CircularProgressIndicator()),
-              if (error != null)
-                StateMessage(title: 'Agent 暂不可用', detail: error!),
-              ...results
-                  .take(2)
-                  .map(
-                    (p) => PropertyCard(
-                      property: p,
-                      state: widget.state,
-                      onOpen: () => widget.onOpen(p, results),
-                    ),
-                  ),
-              if (results.isNotEmpty)
-                Wrap(
-                  spacing: 12,
-                  children: [
-                    OutlinedButton(
-                      onPressed: () => showModalBottomSheet<void>(
-                        context: context,
-                        isScrollControlled: true,
-                        useSafeArea: true,
-                        builder: (_) => SizedBox(
-                          height: MediaQuery.sizeOf(context).height * .8,
-                          child: ListView(
-                            padding: const EdgeInsets.all(20),
-                            children: results
-                                .map(
-                                  (p) => PropertyCard(
-                                    property: p,
-                                    state: widget.state,
-                                    onOpen: () {
-                                      Navigator.pop(context);
-                                      widget.onOpen(p, results);
-                                    },
-                                  ),
-                                )
-                                .toList(),
-                          ),
-                        ),
-                      ),
-                      child: Text('查看全部 (${results.length})'),
-                    ),
-                    TextButton(
-                      onPressed: () => widget.onMap(results),
-                      child: const Text('查看地图'),
-                    ),
-                  ],
-                ),
-            ],
-          ),
-        ),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Row(
-            children: [
-              for (final q in ['Toronto 百万以内', '地铁附近两居室', '适合家庭的三卧'])
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: ActionChip(
-                    label: Text(q),
-                    onPressed: busy ? null : () => send(q),
-                  ),
-                ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(16, 8, 16, 12),
-          child: TextField(
-            controller: input,
-            onSubmitted: send,
-            decoration: InputDecoration(
-              hintText: '描述你的理想居所',
-              suffixIcon: IconButton(
-                tooltip: '发送',
-                onPressed: busy ? null : () => send(input.text),
-                icon: const Icon(Icons.arrow_upward),
-              ),
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
 class NewsPage extends StatefulWidget {
   const NewsPage({super.key, required this.state});
   final AppState state;
@@ -1189,7 +788,7 @@ class _NewsPageState extends State<NewsPage> {
   bool english = false;
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.fromLTRB(20, 20, 20, 128),
     children: [
       Row(
         children: [
@@ -1302,7 +901,7 @@ class _ToolsPageState extends State<ToolsPage> {
 
   @override
   Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(20),
+    padding: const EdgeInsets.fromLTRB(20, 20, 20, 128),
     children: [
       const Text('生活工具', style: TextStyle(fontSize: 28)),
       const SizedBox(height: 20),

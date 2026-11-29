@@ -51,3 +51,8 @@ flutter build apk --debug --dart-define=DEVELOPMENT_MOCK=true
 
 详见 [交付说明](docs/V2_HANDOFF.md)、[设计说明](docs/DESIGN.md)、[设备测试](docs/APP_TESTING.md)。
 `design/` 保留为旧版独立浏览器原型；不是此次 Flutter v2 的运行产物。
+
+## 参考图视觉更新
+
+新版已加入玻璃胶囊导航、Agent 键盘上浮输入区及推移历史、自动加载的市场预设合集。修改与验证见 [视觉更新记录](docs/UI_REFERENCE_UPDATE.md)。
+本机预览：flutter run -d web-server --web-hostname=127.0.0.1 --web-port=8787 --dart-define=DEVELOPMENT_MOCK=true。

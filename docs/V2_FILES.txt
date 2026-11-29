@@ -24,8 +24,12 @@ assets/config/development.json
 contracts/openapi.yaml
 docs/APP_TESTING.md
 docs/DESIGN.md
+docs/screenshots/v2-agent-history.png
+docs/screenshots/v2-agent-keyboard.png
+docs/screenshots/v2-agent.png
 docs/screenshots/v2-market-dark.png
 docs/screenshots/v2-market-light.png
+docs/UI_REFERENCE_UPDATE.md
 docs/V2_FILES.txt
 docs/V2_HANDOFF.md
 ios/.gitignore
@@ -74,9 +78,12 @@ lib/core/theme.dart
 lib/data/app_state.dart
 lib/data/models.dart
 lib/data/repository.dart
+lib/features/agent/agent_page.dart
 lib/features/map/property_map.dart
+lib/features/market/market_page.dart
 lib/main.dart
 lib/ui.dart
+lib/widgets/glass.dart
 pubspec.lock
 pubspec.yaml
 README.md

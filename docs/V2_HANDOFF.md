@@ -33,8 +33,8 @@ Mapbox 已替换为 Google Maps SDK；实现价格/聚合文字 marker、单点�
 - Flutter 3.47.9 / Dart 3.13.7。
 - `flutter pub get`：通过，锁文件保留。
 - `flutter analyze`：通过，无静态检查问题。
-- `flutter test`：17 项通过，包含旧 catalog 回归、契约 YAML/引用校验、新 repository 边界及移动端 widget 测试。
-- `flutter test tool/capture_ui.dart`：2 项通过，生成真实 Flutter 渲染截图；浅/深色市场用于视觉复核。
+- `flutter test`：21 项通过，包含旧 catalog 回归、契约 YAML/引用校验、新 repository 边界及移动端 widget 测试。
+- `flutter test tool/capture_ui.dart`：5 项通过，生成市场浅/深色、Agent、推移历史和模拟键盘截图。
 - `flutter build apk --debug --dart-define=DEVELOPMENT_MOCK=true`：成功。产物 `build/app/outputs/flutter-apk/app-debug.apk`，仅内部开发评审。
 - 构建有 Android SDK XML/Java 过时级别与插件弃用提示，无阻断错误。
 - 原生 Google SDK、iOS、真实 API E2E 未验证。
@@ -58,3 +58,5 @@ Mapbox 已替换为 Google Maps SDK；实现价格/聚合文字 marker、单点�
 | README、docs/DESIGN、docs/APP_TESTING、docs/V2_* | 当前操作与交付边界 |
 
 旧 `design/` 与其浏览器快照不代表 v2，保持原样。
+
+本轮参考图视觉更新及文件清单：见 UI_REFERENCE_UPDATE.md。生产接口与账号能力的限制仍然有效。

@@ -62,6 +62,15 @@ class DevelopmentRepository implements YoujuRepository {
               e['layout'] as String,
               e['order'] as int,
               e['visible'] as bool,
+              title: e['title'] as String? ?? '',
+              subtitle: e['subtitle'] as String? ?? '',
+              category: e['category'] as String? ?? 'featured',
+              query: switch (e['developmentPreset']) {
+                'condos' => const Query(ids: {'demo-3', 'demo-4'}),
+                'family' => const Query(beds: 3),
+                'rentals' => const Query(kind: ListingKind.rent),
+                _ => const Query(),
+              },
             ),
           )
           .toList(),
