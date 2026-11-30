@@ -1,438 +1,3983 @@
-openapi: 3.1.0
+# Youju AI v1 shared API contract — review draft.
+# All examples are synthetic. Pending business rules are not authorization to implement them.
+openapi: "3.1.0"
 info:
-  title: Youju Mobile API — PROPOSED / NOT APPROVED
-  version: 0.1.0-draft
-  description: |
-    待产品/后端确认的唯一契约草案。禁止在确认前实现网络适配器。
-    未配置 servers；域名、身份提供商、token 刷新流程需另行确认。
-    本契约不定义或推断 credit、扣费、订阅或额度规则。
-    所有金额为 CAD；租金按月。锁定房源只返回 LockedListing，
-    不得返回敏感字段、图片 URL 或精确坐标。服务端负责权限和脱敏。
-    GET 可匿名访问，受限详情需 bearer。登录由待定身份提供商负责。
-x-approval-status: proposed-awaiting-user-confirmation
+  title: "Youju AI — Shared v1 API Contract"
+  version: "1.0.0-draft"
+  description: |-
+    本文件是 Youju AI 前后端共同使用的唯一 API 契约。当前为 v1 评审稿，不代表后端已经实现或上线。
+    端点、字段名称、HTTP 方法、游标分页和错误封装是本次提出的协议设计；已确认产品范围与待确认事项分开标注。
+    生产域名、鉴权提供商和 token 生命周期待确认；未配置 servers。工具的相对路径不是生产地址，禁止用 localhost 预览地址推断后端 URL。
+    所有 examples 都是合成契约示例，不是真实房源、学校成绩、新闻或收费承诺；example.invalid 不能作为真实接口或素材地址。
+    真实业务数据必须来自已授权 API。数据源未接入返回明确不可用状态，绝不静默回退到开发样例。
+    订阅、Credit 和专用 AI 分析没有已确认业务规则，仅保留端点、占位请求及 501 NOT_CONFIRMED 响应，不猜定成功 schema、扣费或订阅语义。
+    受限房源在服务端序列化前脱敏，仅返回 LockedListing。客户端毛玻璃只绘制通用占位，不能先收到敏感内容再模糊。
+    Google Maps SDK 提供客户端底图；本契约仅定义业务地理数据，不定义 Google Key、地图瓦片或猜测第三方 URL。
+x-approval-status: "proposed-awaiting-user-confirmation"
+x-protocol-decisions:
+  - "v1 路径以 /v1 为前缀；域名和部署地址待确认。"
+  - "游标分页默认 limit=20、最大 100；这是协议分页大小，不是套餐、Credit 或调用额度。"
+  - "受保护操作按 Authorization: Bearer 建模；身份提供商、凭证格式、登录/刷新方式待确认，不假设 JWT。"
+  - "未知字段/枚举不得从演示数据猜测；已确认能力的数据源未就绪返回 503，未确认业务能力返回 501。"
+  - "有副作用的同步操作使用 Idempotency-Key；同主体、操作、键和请求重试不得重复执行，保存时长待部署确认。"
+x-confirmed-product-scope:
+  - "市场启动，预设推荐模块自动展示；运营可配置类型、布局、顺序和可见状态。"
+  - "房源类别 Freehold/Condo/Commercial，买租，Active/Sold/Delisted，两级市政/社区，价格、类型、卧室、卫生间、车库/停车筛选；默认价格升序。"
+  - "定位成功默认附近 5km，无定位默认 Toronto；地图可携带结构化条件或精确房源 ID 集合。"
+  - "房源聚合阈值默认 20 并从配置读取，学校阈值独立配置；最大缩放后可展示聚合列表。"
+  - "学校排名、成绩、真实边界及学区房关联；新闻中英文标题/摘要和原文链接。"
+  - "游客收藏与对话历史本地保存，登录后自动同步；受限房源需登录且由服务端核验权限。"
+x-pending-decisions:
+  -
+    id: "DATA-01"
+    topic: "房源数据源"
+    status: "pending"
+    details: "供应商、授权、覆盖范围、刷新、字段映射与图片许可待确认，不认定任何 MLS/AMPRE 服务已可用。"
+  -
+    id: "DATA-02"
+    topic: "学校数据源"
+    status: "pending"
+    details: "排名机构、范围、分值尺度、年份、学校类型及边界版本/许可待确认。"
+  -
+    id: "DATA-03"
+    topic: "新闻数据源"
+    status: "pending"
+    details: "新闻来源、翻译、版权和刷新策略待确认。"
+  -
+    id: "FIELDS-01"
+    topic: "字段与字典"
+    status: "pending"
+    details: "物业类型 ID、区域规范 ID、状态映射、车库/停车口径、币种及租金周期待确认。"
+  -
+    id: "AUTH-01"
+    topic: "账号与访问"
+    status: "pending"
+    details: "身份提供商、凭证生命周期、房源限制规则、登录后权限及粗粒度地理披露策略待确认。"
+  -
+    id: "SYNC-01"
+    topic: "同步合并"
+    status: "pending"
+    details: "冲突优先级、删除合并、账号切换、匿名数据保留和隐私策略待确认；不得默认覆盖云端。"
+  -
+    id: "SUB-01"
+    topic: "订阅"
+    status: "pending"
+    details: "订阅对象是搜索、模块、通知或付费权益尚未确认；价格、周期、续订、取消、通知渠道均未定义。"
+  -
+    id: "CREDIT-01"
+    topic: "Credit"
+    status: "pending"
+    details: "单位/精度、余额组成、获取方式、有效期、冻结、扣减时机、失败退回及订阅关系待确认；不定义充值/兑换/扣费 URL。"
+  -
+    id: "AI-01"
+    topic: "专用 AI 分析"
+    status: "pending"
+    details: "分析种类、输入目标、报告结构、数据源、模型、同步/异步执行及 Credit 关系待确认；不复制参考 App 的分析或收费功能。"
+  -
+    id: "MARKET-01"
+    topic: "后台运营编辑"
+    status: "pending"
+    details: "本契约定义 App 读取模块与推荐；管理端编辑、发布接口和权限流程待确认。"
 security: []
+tags:
+  -
+    name: "Config"
+  -
+    name: "Listings"
+  -
+    name: "Map"
+  -
+    name: "Schools"
+  -
+    name: "Favorites"
+  -
+    name: "Agent"
+  -
+    name: "Sync"
+  -
+    name: "Market"
+  -
+    name: "News"
+  -
+    name: "Subscriptions"
+  -
+    name: "Credit"
+  -
+    name: "Analysis"
 paths:
-  /app-config:
+  "/v1/app-config":
     get:
-      operationId: getAppConfig
+      operationId: "getAppConfig"
+      tags:
+        - "Config"
+      summary: "读取应用能力与独立聚合阈值"
+      description: "读取应用能力与独立聚合阈值"
+      security: []
       responses:
-        '200':
-          description: 客户端配置；未知卡片类型安全忽略
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
           content:
-            application/json:
-              schema: { $ref: '#/components/schemas/AppConfig' }
-        default: { $ref: '#/components/responses/Failure' }
-  /regions:
-    get:
-      operationId: getRegions
-      parameters:
-        - { name: parentId, in: query, schema: { type: string }, description: 省略返回市政，指定返回社区 }
-      responses:
-        '200':
-          description: 两级区域
-          content:
-            application/json:
+            "application/json":
               schema:
-                type: array
-                items:
-                  type: object
-                  required: [id, name, level]
-                  properties:
-                    id: { type: string }
-                    name: { type: string }
-                    level: { enum: [municipality, community] }
-                    parentId: { type: string }
-                    boundary: { $ref: '#/components/schemas/Boundary' }
-        default: { $ref: '#/components/responses/Failure' }
-  /listings/search:
+                $ref: "#/components/schemas/AppConfig"
+              examples:
+                "配置示例":
+                  summary: "配置示例（合成契约示例）"
+                  value:
+                    propertyClusterThreshold: 20
+                    schoolClusterThreshold: null
+                    maximumMapZoom: null
+                    discovery:
+                      fallbackMunicipalityName: "Toronto"
+                      fallbackMunicipalityId: null
+                      defaultRadiusKm: 5
+                    capabilities:
+                      schools: "pending"
+                      subscriptions: "pending"
+                      credits: "pending"
+                      analyses: "pending"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+  "/v1/regions":
+    get:
+      operationId: "listRegions"
+      tags:
+        - "Config"
+      summary: "读取市政或社区字典"
+      description: "读取市政或社区字典"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/RegionPage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+        -
+          name: "parentId"
+          in: "query"
+          schema:
+            $ref: "#/components/schemas/OpaqueId"
+          description: "不传时列一级市政；传市政ID时列二级社区。"
+  "/v1/regions/{regionId}/boundary":
+    get:
+      operationId: "getRegionBoundary"
+      tags:
+        - "Config"
+      summary: "读取市政或社区真实边界"
+      description: "读取市政或社区真实边界"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Boundary"
+              examples:
+                "来源待确认":
+                  summary: "来源待确认（合成契约示例）"
+                  value:
+                    availability: "pending"
+                    geometry: null
+                    source:
+                      provider: null
+                      asOf: null
+                    version: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          name: "regionId"
+          in: "path"
+          required: true
+          schema:
+            $ref: "#/components/schemas/OpaqueId"
+  "/v1/listing-options":
+    get:
+      operationId: "getListingOptions"
+      tags:
+        - "Config"
+      summary: "读取房屋类型字典及字段口径"
+      description: "读取房屋类型字典及字段口径"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ListingOptions"
+              examples:
+                "来源待确认":
+                  summary: "来源待确认（合成契约示例）"
+                  value:
+                    categories:
+                      - "Freehold"
+                      - "Condo"
+                      - "Commercial"
+                    statuses:
+                      - "Active"
+                      - "Sold"
+                      - "Delisted"
+                    propertyTypes: []
+                    garageDefinition: null
+                    parkingDefinition: null
+                    source:
+                      provider: null
+                      asOf: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+  "/v1/listings/search":
     post:
-      operationId: searchListings
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/SearchRequest' }
+      operationId: "searchListings"
+      tags:
+        - "Listings"
+      summary: "按结构化条件或精确房源 ID 搜索"
+      description: "条件搜索默认 Toronto、出售/出租必须明确、价格低到高；有定位时客户端传 near 和默认5km。ID选择与条件选择互斥。无数据源返回503，不用演示数据填充。CAD仅是合成示例币种，并非产品默认币种。"
+      security: []
       responses:
-        '200':
-          description: 已排序、已脱敏、游标分页结果
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
           content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ListingPage' }
-        default: { $ref: '#/components/responses/Failure' }
-  /listings/{listingId}:
-    get:
-      operationId: getListing
-      parameters:
-        - { name: listingId, in: path, required: true, schema: { type: string } }
-      responses:
-        '200':
-          description: 可见详情；匿名受限结果仍只返回 LockedListing
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/Listing' }
-        default: { $ref: '#/components/responses/Failure' }
-  /map/listings:
-    post:
-      operationId: getListingMap
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [search, bounds, zoom]
-              properties:
-                search: { $ref: '#/components/schemas/SearchRequest' }
-                bounds: { $ref: '#/components/schemas/Bounds' }
-                zoom: { type: number, minimum: 0, maximum: 21 }
-      responses:
-        '200':
-          description: 服务端按当前视窗聚合；受限点仅可返回粗略中心
-          content:
-            application/json:
+            "application/json":
               schema:
-                type: array
-                items:
-                  oneOf:
-                    - { $ref: '#/components/schemas/ListingPoint' }
-                    - { $ref: '#/components/schemas/Cluster' }
-        default: { $ref: '#/components/responses/Failure' }
-  /map/clusters/{clusterId}/listings:
-    get:
-      operationId: getClusterListings
-      parameters:
-        - { name: clusterId, in: path, required: true, schema: { type: string } }
-        - { name: cursor, in: query, schema: { type: string } }
-      responses:
-        '200':
-          description: 小聚合或最大缩放后的列表；clusterId 绑定原查询和权限
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/ListingPage' }
-        default: { $ref: '#/components/responses/Failure' }
-  /schools/search:
-    post:
-      operationId: searchSchools
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [bounds, zoom]
-              properties:
-                bounds: { $ref: '#/components/schemas/Bounds' }
-                zoom: { type: number, minimum: 0, maximum: 21 }
-      responses:
-        '200':
-          description: 学校点或聚合
-          content:
-            application/json:
-              schema:
-                type: array
-                items:
-                  oneOf:
-                    - { $ref: '#/components/schemas/School' }
-                    - { $ref: '#/components/schemas/Cluster' }
-        default: { $ref: '#/components/responses/Failure' }
-  /schools/{schoolId}:
-    get:
-      operationId: getSchool
-      parameters:
-        - { name: schoolId, in: path, required: true, schema: { type: string } }
-      responses:
-        '200':
-          description: 学校成绩、排名来源年份、地图与边界
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/School' }
-        default: { $ref: '#/components/responses/Failure' }
-  /map/clusters/{clusterId}/schools:
-    get:
-      operationId: getClusterSchools
-      parameters:
-        - { name: clusterId, in: path, required: true, schema: { type: string } }
-        - { name: cursor, in: query, schema: { type: string } }
-      responses:
-        '200':
-          description: 学校聚合卡片分页
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items: { type: array, items: { $ref: '#/components/schemas/School' } }
-                  nextCursor: { type: [string, 'null'] }
-        default: { $ref: '#/components/responses/Failure' }
-  /agent/messages:
-    post:
-      operationId: sendAgentMessage
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [message, clientMessageId]
-              properties:
-                message: { type: string, minLength: 1, maxLength: 8000 }
-                clientMessageId: { type: string, description: 幂等 ID }
-                conversationId: { type: string }
-      responses:
-        '200':
-          description: Agent 回复及结构化找房结果；不由客户端猜测自然语言条件
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [conversationId, reply, listings]
-                properties:
-                  conversationId: { type: string }
-                  reply: { type: string }
-                  listings: { $ref: '#/components/schemas/ListingPage' }
-                  search: { $ref: '#/components/schemas/SearchRequest' }
-        default: { $ref: '#/components/responses/Failure' }
-  /me/sync:
-    post:
-      operationId: syncGuestState
-      security: [{ bearerAuth: [] }]
-      description: |
-        登录完成自动执行。重试幂等；服务端确认后才清除 pending。
-        收藏按每 ID 的最后修改时间合并（删除使用 tombstone）；对话/消息按稳定 ID 去重。
-        mock 命名空间数据不可上传；切换账号需独立隔离。冲突规则待确认。
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema: { $ref: '#/components/schemas/SyncState' }
-      responses:
-        '200':
-          description: 合并后的完整状态
-          content:
-            application/json:
-              schema: { $ref: '#/components/schemas/SyncState' }
-        default: { $ref: '#/components/responses/Failure' }
-  /news:
-    get:
-      operationId: getNews
-      parameters:
-        - { name: cursor, in: query, schema: { type: string } }
-      responses:
-        '200':
-          description: 中英文新闻及合法 HTTPS 原文链接
-          content:
-            application/json:
-              schema:
-                type: object
-                required: [items]
-                properties:
-                  items:
-                    type: array
+                $ref: "#/components/schemas/ListingPage"
+              examples:
+                "混合访问权限":
+                  summary: "混合访问权限（合成契约示例）"
+                  value:
                     items:
-                      type: object
-                      required: [id, title, summary, sourceUrl, publishedAt]
-                      properties:
-                        id: { type: string }
-                        title: { $ref: '#/components/schemas/LocalizedText' }
-                        summary: { $ref: '#/components/schemas/LocalizedText' }
-                        sourceUrl: { type: string, format: uri, pattern: '^https://' }
-                        publishedAt: { type: string, format: date-time }
-                  nextCursor: { type: [string, 'null'] }
-        default: { $ref: '#/components/responses/Failure' }
+                      -
+                        id: "listing-example-001"
+                        access: "public"
+                        transaction: "sale"
+                        price:
+                          amount: "650000.00"
+                          currency: "CAD"
+                          period: null
+                        address: "示例地址 A（非真实房源）"
+                        municipality:
+                          id: "municipality-example"
+                          name: "示例市政"
+                        community: null
+                        bedrooms: 2
+                        bathrooms: 2
+                        garageSpaces: null
+                        parkingSpaces: null
+                        status: "Active"
+                        propertyType: null
+                        category: "Condo"
+                        photos: []
+                        location:
+                          latitude: 43.65
+                          longitude: -79.38
+                        source:
+                          provider: null
+                          asOf: null
+                      -
+                        id: "listing-example-locked"
+                        access: "locked"
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 2
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/ListingSearchRequest"
+            examples:
+              "Toronto默认搜索":
+                summary: "Toronto默认搜索（合成契约示例）"
+                value:
+                  selection:
+                    kind: "filters"
+                    filters:
+                      transaction: "sale"
+                      sort: "priceAsc"
+                  page:
+                    limit: 20
+              "附近5km":
+                summary: "附近5km（合成契约示例）"
+                value:
+                  selection:
+                    kind: "filters"
+                    filters:
+                      transaction: "sale"
+                      near:
+                        latitude: 43.65
+                        longitude: -79.38
+                      radiusKm: 5
+                      sort: "priceAsc"
+                  page:
+                    limit: 20
+              "指定房源":
+                summary: "指定房源（合成契约示例）"
+                value:
+                  selection:
+                    kind: "ids"
+                    listingIds:
+                      - "listing-example-001"
+  "/v1/listings/{listingId}":
+    get:
+      operationId: "getListing"
+      tags:
+        - "Listings"
+      summary: "读取单套房源详情或锁定占位"
+      description: "受限且未获授权时返回仅含id/access的锁定对象。不得在JSON、错误、图片URL或附加元数据泄露敏感信息。详情左右切换由客户端保留搜索结果ID序列实现。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ListingDetail"
+              examples:
+                "公开合成示例":
+                  summary: "公开合成示例（合成契约示例）"
+                  value:
+                    id: "listing-example-001"
+                    access: "public"
+                    transaction: "sale"
+                    price:
+                      amount: "650000.00"
+                      currency: "CAD"
+                      period: null
+                    address: "示例地址 A（非真实房源）"
+                    municipality:
+                      id: "municipality-example"
+                      name: "示例市政"
+                    community: null
+                    bedrooms: 2
+                    bathrooms: 2
+                    garageSpaces: null
+                    parkingSpaces: null
+                    status: "Active"
+                    propertyType: null
+                    category: "Condo"
+                    photos: []
+                    location:
+                      latitude: 43.65
+                      longitude: -79.38
+                    source:
+                      provider: null
+                      asOf: null
+                    description:
+                      zh: "合成契约示例，非真实房源。"
+                      en: "Synthetic contract example, not a real listing."
+                "锁定":
+                  summary: "锁定（合成契约示例）"
+                  value:
+                    id: "listing-example-locked"
+                    access: "locked"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/listingId"
+  "/v1/map/listings":
+    post:
+      operationId: "getListingMap"
+      tags:
+        - "Map"
+      summary: "读取价格单点与数量聚合"
+      description: "仅返回本次可公开的单点/聚合；受限房源不进入坐标、数量或边界。单点价格来自listing.price；价格缺失时不得编造。聚合阈值从app-config读取，超过阈值先放大，无法再放大时读取成员列表。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ListingMapPage"
+              examples:
+                "聚合":
+                  summary: "聚合（合成契约示例）"
+                  value:
+                    items:
+                      -
+                        kind: "cluster"
+                        id: "cluster-example"
+                        domain: "listing"
+                        count: 24
+                        position:
+                          latitude: 43.65
+                          longitude: -79.38
+                        bounds:
+                          southWest:
+                            latitude: 43.64
+                            longitude: -79.4
+                          northEast:
+                            latitude: 43.67
+                            longitude: -79.36
+                        expansionZoom: null
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 1
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/MapRequest"
+            examples:
+              "地图搜索":
+                summary: "地图搜索（合成契约示例）"
+                value:
+                  selection:
+                    kind: "filters"
+                    filters:
+                      transaction: "sale"
+                      sort: "priceAsc"
+                  bounds:
+                    southWest:
+                      latitude: 43.64
+                      longitude: -79.4
+                    northEast:
+                      latitude: 43.67
+                      longitude: -79.36
+                  zoom: 12
+  "/v1/map/clusters/{clusterId}/listings":
+    get:
+      operationId: "getClusterListings"
+      tags:
+        - "Map"
+      summary: "分页读取房源聚合成员"
+      description: "clusterId绑定当前查询、地图快照及授权，过期返回409重新查询。成员按价格低到高稳定排序；阈值不是分页上限。少量聚合可直接显示可拖动列表，最大缩放也可分页读列表。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+              examples:
+                "成员示例":
+                  summary: "成员示例（合成契约示例）"
+                  value:
+                    items:
+                      -
+                        id: "listing-example-001"
+                        access: "public"
+                        transaction: "sale"
+                        price:
+                          amount: "650000.00"
+                          currency: "CAD"
+                          period: null
+                        address: "示例地址 A（非真实房源）"
+                        municipality:
+                          id: "municipality-example"
+                          name: "示例市政"
+                        community: null
+                        bedrooms: 2
+                        bathrooms: 2
+                        garageSpaces: null
+                        parkingSpaces: null
+                        status: "Active"
+                        propertyType: null
+                        category: "Condo"
+                        photos: []
+                        location:
+                          latitude: 43.65
+                          longitude: -79.38
+                        source:
+                          provider: null
+                          asOf: null
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/clusterId"
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/map/schools":
+    post:
+      operationId: "getSchoolMap"
+      tags:
+        - "Map"
+      summary: "读取学校排名单点与学校数量聚合"
+      description: "学校独立阈值必须由app-config给出；未确认时不可使用房源阈值替代。排名未知为null，不生成虚假排名；聚合点击读取学校卡片，边界另取真实数据。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SchoolMapPage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SchoolSearchRequest"
+            examples:
+              "视窗":
+                summary: "视窗（合成契约示例）"
+                value:
+                  bounds:
+                    southWest:
+                      latitude: 43.64
+                      longitude: -79.4
+                    northEast:
+                      latitude: 43.67
+                      longitude: -79.36
+                  zoom: 12
+  "/v1/map/clusters/{clusterId}/schools":
+    get:
+      operationId: "getClusterSchools"
+      tags:
+        - "Map"
+      summary: "分页读取学校聚合卡片"
+      description: "分页读取学校聚合卡片"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SchoolPage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/clusterId"
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/schools/search":
+    post:
+      operationId: "searchSchools"
+      tags:
+        - "Schools"
+      summary: "在地图视窗内搜索学校"
+      description: "在地图视窗内搜索学校"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SchoolPage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SchoolSearchRequest"
+  "/v1/schools/{schoolId}":
+    get:
+      operationId: "getSchool"
+      tags:
+        - "Schools"
+      summary: "读取学校成绩、排名与边界状态"
+      description: "读取学校成绩、排名与边界状态"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/SchoolDetail"
+              examples:
+                "来源待确认":
+                  summary: "来源待确认（合成契约示例）"
+                  value:
+                    id: "school-example"
+                    name: "示例学校（非真实学校）"
+                    location: null
+                    rank: null
+                    source:
+                      provider: null
+                      asOf: null
+                    scores: []
+                    boundary:
+                      availability: "pending"
+                      geometry: null
+                      source:
+                        provider: null
+                        asOf: null
+                      version: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/schoolId"
+  "/v1/schools/{schoolId}/boundary":
+    get:
+      operationId: "getSchoolBoundary"
+      tags:
+        - "Schools"
+      summary: "读取单校真实招生边界"
+      description: "读取单校真实招生边界"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Boundary"
+              examples:
+                "来源待确认":
+                  summary: "来源待确认（合成契约示例）"
+                  value:
+                    availability: "pending"
+                    geometry: null
+                    source:
+                      provider: null
+                      asOf: null
+                    version: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/schoolId"
+  "/v1/schools/{schoolId}/listings":
+    post:
+      operationId: "searchSchoolListings"
+      tags:
+        - "Schools"
+      summary: "按真实学区边界关联房源"
+      description: "schoolId来自路径。必须基于已确认的真实学区关联，边界/映射不可用返回503，不用附近半径替代学区；其他价格、户型等筛选仍可叠加。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/schoolId"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SchoolListingSearchRequest"
+            examples:
+              "学区出售房源":
+                summary: "学区出售房源（合成契约示例）"
+                value:
+                  filters:
+                    transaction: "sale"
+                    sort: "priceAsc"
+  "/v1/me/favorites":
+    get:
+      operationId: "listFavorites"
+      tags:
+        - "Favorites"
+      summary: "读取登录用户收藏"
+      description: "读取登录用户收藏"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/FavoritePage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+                "锁定收藏":
+                  summary: "锁定收藏（合成契约示例）"
+                  value:
+                    items:
+                      -
+                        listingId: "listing-example-locked"
+                        listing:
+                          id: "listing-example-locked"
+                          access: "locked"
+                        savedAt: null
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/me/favorites/{listingId}":
+    put:
+      operationId: "saveFavorite"
+      tags:
+        - "Favorites"
+      summary: "幂等收藏房源"
+      description: "重复收藏不创建重复记录。收藏不授予房源访问权限；游客只保存在本地，登录后调用独立同步接口。"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/Favorite"
+              examples:
+                "锁定收藏":
+                  summary: "锁定收藏（合成契约示例）"
+                  value:
+                    listingId: "listing-example-locked"
+                    listing:
+                      id: "listing-example-locked"
+                      access: "locked"
+                    savedAt: null
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/listingId"
+    delete:
+      operationId: "removeFavorite"
+      tags:
+        - "Favorites"
+      summary: "幂等取消收藏"
+      description: "不存在的收藏同样返回204。游客本地取消不会隐式删除账户已有收藏。"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "204":
+          $ref: "#/components/responses/NoContent"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/listingId"
+  "/v1/agent/messages":
+    post:
+      operationId: "sendAgentMessage"
+      tags:
+        - "Agent"
+      summary: "提交对话并返回结构化搜索和少量房源预览"
+      description: "允许游客；游客历史保存在本地，通过context传递必要上下文。携带有效身份时可写入账户历史。不得把clientConversationId当作授权凭据。preview仅少量结果，“查看全部”和“查看地图”使用selection。专用分析与Credit规则未确认，此接口不定义扣费。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/AgentReply"
+              examples:
+                "结构化回复":
+                  summary: "结构化回复（合成契约示例）"
+                  value:
+                    clientConversationId: "conversation-client-example"
+                    message:
+                      id: "message-example"
+                      role: "assistant"
+                      content: "这是合成契约示例；真实推荐必须来自 API。"
+                      createdAt: null
+                    selection:
+                      kind: "filters"
+                      filters:
+                        transaction: "sale"
+                        sort: "priceAsc"
+                    preview:
+                      items:
+                        -
+                          id: "listing-example-001"
+                          access: "public"
+                          transaction: "sale"
+                          price:
+                            amount: "650000.00"
+                            currency: "CAD"
+                            period: null
+                          address: "示例地址 A（非真实房源）"
+                          municipality:
+                            id: "municipality-example"
+                            name: "示例市政"
+                          community: null
+                          bedrooms: 2
+                          bathrooms: 2
+                          garageSpaces: null
+                          parkingSpaces: null
+                          status: "Active"
+                          propertyType: null
+                          category: "Condo"
+                          photos: []
+                          location:
+                            latitude: 43.65
+                            longitude: -79.38
+                          source:
+                            provider: null
+                            asOf: null
+                        -
+                          id: "listing-example-locked"
+                          access: "locked"
+                      page:
+                        limit: 20
+                        nextCursor: null
+                        hasMore: false
+                        total: 2
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/AgentMessageRequest"
+            examples:
+              "游客对话":
+                summary: "游客对话（合成契约示例）"
+                value:
+                  clientMessageId: "message-client-example"
+                  clientConversationId: "conversation-client-example"
+                  message: "寻找出售公寓"
+                  context: []
+  "/v1/me/conversations":
+    get:
+      operationId: "listConversations"
+      tags:
+        - "Agent"
+      summary: "分页读取账户对话历史"
+      description: "分页读取账户对话历史"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ConversationPage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/me/conversations/{conversationId}/messages":
+    get:
+      operationId: "listConversationMessages"
+      tags:
+        - "Agent"
+      summary: "分页读取本人对话消息"
+      description: "校验对话所有权；消息按时间升序并以ID稳定打破同时间排序。其他用户对话不得读取。"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MessagePage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/conversationId"
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/me/guest-state/sync":
+    post:
+      operationId: "syncGuestState"
+      tags:
+        - "Sync"
+      summary: "登录后上传游客收藏与对话快照"
+      description: "SYNC-01待确认：合并、去重、冲突、删除与重放保存期未定。上线前必须确认；未确认时返回409 SYNC_POLICY_UNCONFIRMED且不写入。游客上传是快照，不代表删除账户数据。不得同步开发mock数据。"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/GuestStateSyncResult"
+              examples:
+                "规则确认并持久化后":
+                  summary: "规则确认并持久化后（合成契约示例）"
+                  value:
+                    syncId: "sync-example"
+                    status: "applied"
+                    favorites: []
+                    conversationIds: []
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          description: "同步策略尚未确认，未写入账户。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "策略待确认":
+                  summary: "策略待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "SYNC_POLICY_UNCONFIRMED"
+                      message: "同步合并规则尚待确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "SYNC-01"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/GuestStateSyncRequest"
+            examples:
+              "空快照":
+                summary: "空快照（合成契约示例）"
+                value:
+                  favorites: []
+                  conversations: []
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "SYNC-01"
+  "/v1/market/categories":
+    get:
+      operationId: "listMarketCategories"
+      tags:
+        - "Market"
+      summary: "读取后台配置的分类标签"
+      description: "读取后台配置的分类标签"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MarketCategoryPage"
+              examples:
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/market/modules":
+    get:
+      operationId: "listMarketModules"
+      tags:
+        - "Market"
+      summary: "读取可见市场模块及布局顺序"
+      description: "按order升序、id稳定排序；只返回已发布且visible=true的模块。卡片类型、布局、顺序、显隐由后台配置。listingCollection支持carousel/horizontal/masonry/table；其他类型及载荷待确认，客户端跳过未知类型。管理端写入/发布流程待MARKET-01确认，本契约不猜测管理API。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/MarketModulePage"
+              examples:
+                "推荐模块":
+                  summary: "推荐模块（合成契约示例）"
+                  value:
+                    items:
+                      -
+                        id: "module-example"
+                        type: "listingCollection"
+                        layout: "carousel"
+                        title:
+                          zh: "为你推荐（示例）"
+                          en: "Recommended (example)"
+                        subtitle: null
+                        order: 0
+                        visible: true
+                        categoryIds: []
+                        selection:
+                          kind: "filters"
+                          filters:
+                            transaction: "sale"
+                            sort: "priceAsc"
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 1
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+        -
+          name: "categoryId"
+          in: "query"
+          schema:
+            $ref: "#/components/schemas/OpaqueId"
+  "/v1/market/modules/{moduleId}/listings":
+    get:
+      operationId: "getMarketModuleListings"
+      tags:
+        - "Market"
+      summary: "自动读取独立预设模块推荐房源"
+      description: "模块首次展示即可读取，不要求用户点击“Toronto公寓”等标签才出现。每个模块独立使用后台预设selection及访问控制；隐藏/未发布返回404，真实数据源不可用503。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ListingPage"
+              examples:
+                "推荐示例":
+                  summary: "推荐示例（合成契约示例）"
+                  value:
+                    items:
+                      -
+                        id: "listing-example-001"
+                        access: "public"
+                        transaction: "sale"
+                        price:
+                          amount: "650000.00"
+                          currency: "CAD"
+                          period: null
+                        address: "示例地址 A（非真实房源）"
+                        municipality:
+                          id: "municipality-example"
+                          name: "示例市政"
+                        community: null
+                        bedrooms: 2
+                        bathrooms: 2
+                        garageSpaces: null
+                        parkingSpaces: null
+                        status: "Active"
+                        propertyType: null
+                        category: "Condo"
+                        photos: []
+                        location:
+                          latitude: 43.65
+                          longitude: -79.38
+                        source:
+                          provider: null
+                          asOf: null
+                      -
+                        id: "listing-example-locked"
+                        access: "locked"
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 2
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/moduleId"
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/news":
+    get:
+      operationId: "listNews"
+      tags:
+        - "News"
+      summary: "读取中英文标题、摘要与原文链接"
+      description: "至少一种语言有内容；缺失翻译为null，不伪装为已翻译。新闻来源、授权、翻译责任待确认；不可用返回503。"
+      security: []
+      responses:
+        "200":
+          description: "成功；空集合使用 items=[] 和结束分页信息。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/NewsPage"
+              examples:
+                "新闻合成示例":
+                  summary: "新闻合成示例（合成契约示例）"
+                  value:
+                    items:
+                      -
+                        id: "news-example"
+                        title:
+                          zh: "新闻标题示例"
+                          en: "Example news title"
+                        summary:
+                          zh: "合成摘要，不代表真实新闻。"
+                          en: "Synthetic summary, not an actual news report."
+                        sourceUrl: "https://example.invalid/news/example"
+                        publishedAt: null
+                        source:
+                          provider: null
+                          asOf: null
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 1
+                "空集合":
+                  summary: "空集合（合成契约示例）"
+                  value:
+                    items: []
+                    page:
+                      limit: 20
+                      nextCursor: null
+                      hasMore: false
+                      total: 0
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+  "/v1/subscriptions":
+    get:
+      operationId: "listSubscriptions"
+      tags:
+        - "Subscriptions"
+      summary: "订阅列表（业务含义待确认）"
+      description: "订阅对象、状态、通知方式、是否收费均未确认；暂不定义成功响应或任何收费关联。保留v1路径供确认，当前只返回501。"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "501":
+          description: "规则待确认，不执行任何业务副作用。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "待确认":
+                  summary: "待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "NOT_CONFIRMED"
+                      message: "此能力尚待产品与后端确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "SUB-01"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "SUB-01"
+    post:
+      operationId: "createSubscription"
+      tags:
+        - "Subscriptions"
+      summary: "创建订阅（待确认，不执行）"
+      description: "创建订阅（待确认，不执行）"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "501":
+          description: "规则待确认，不执行任何业务副作用。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "待确认":
+                  summary: "待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "NOT_CONFIRMED"
+                      message: "此能力尚待产品与后端确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "SUB-01"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/SubscriptionCreateRequest"
+            examples:
+              "占位请求":
+                summary: "占位请求（合成契约示例）"
+                value: {}
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "SUB-01"
+  "/v1/subscriptions/{subscriptionId}":
+    delete:
+      operationId: "cancelSubscription"
+      tags:
+        - "Subscriptions"
+      summary: "取消订阅（待确认，不执行）"
+      description: "取消订阅（待确认，不执行）"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "501":
+          description: "规则待确认，不执行任何业务副作用。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "待确认":
+                  summary: "待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "NOT_CONFIRMED"
+                      message: "此能力尚待产品与后端确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "SUB-01"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/subscriptionId"
+        -
+          $ref: "#/components/parameters/IdempotencyKey"
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "SUB-01"
+  "/v1/credits":
+    get:
+      operationId: "getCredits"
+      tags:
+        - "Credit"
+      summary: "读取Credit账户（规则待确认）"
+      description: "余额单位、精度、来源、有效期、消费、退款及与订阅关系均未确认；不猜定字段，不定义充值/扣费URL。只返回501。"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "501":
+          description: "规则待确认，不执行任何业务副作用。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "待确认":
+                  summary: "待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "NOT_CONFIRMED"
+                      message: "此能力尚待产品与后端确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "CREDIT-01"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "CREDIT-01"
+  "/v1/credits/transactions":
+    get:
+      operationId: "listCreditTransactions"
+      tags:
+        - "Credit"
+      summary: "读取Credit流水（规则待确认）"
+      description: "读取Credit流水（规则待确认）"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "501":
+          description: "规则待确认，不执行任何业务副作用。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "待确认":
+                  summary: "待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "NOT_CONFIRMED"
+                      message: "此能力尚待产品与后端确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "CREDIT-01"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/Cursor"
+        -
+          $ref: "#/components/parameters/Limit"
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "CREDIT-01"
+  "/v1/analyses":
+    post:
+      operationId: "createAnalysis"
+      tags:
+        - "Analysis"
+      summary: "创建AI分析（输入、执行方式与费用待确认）"
+      description: "专用分析类别、报告字段、同步/异步执行、模型与Credit均待确认。请求仅空对象占位，501且不执行、不扣费。"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "501":
+          description: "规则待确认，不执行任何业务副作用。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "待确认":
+                  summary: "待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "NOT_CONFIRMED"
+                      message: "此能力尚待产品与后端确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "AI-01"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/IdempotencyKey"
+      requestBody:
+        required: true
+        content:
+          "application/json":
+            schema:
+              $ref: "#/components/schemas/AnalysisCreateRequest"
+            examples:
+              "占位请求":
+                summary: "占位请求（合成契约示例）"
+                value: {}
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "AI-01"
+  "/v1/analyses/{analysisId}":
+    get:
+      operationId: "getAnalysis"
+      tags:
+        - "Analysis"
+      summary: "查询AI分析（报告与任务状态待确认）"
+      description: "查询AI分析（报告与任务状态待确认）"
+      security:
+        -
+          bearerAuth: []
+      responses:
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "422":
+          $ref: "#/components/responses/Unprocessable"
+        "429":
+          $ref: "#/components/responses/TooManyRequests"
+        "500":
+          $ref: "#/components/responses/InternalError"
+        "501":
+          description: "规则待确认，不执行任何业务副作用。"
+          content:
+            "application/json":
+              schema:
+                $ref: "#/components/schemas/ErrorEnvelope"
+              examples:
+                "待确认":
+                  summary: "待确认（合成契约示例）"
+                  value:
+                    error:
+                      code: "NOT_CONFIRMED"
+                      message: "此能力尚待产品与后端确认。"
+                      requestId: "request-example-001"
+                      retryable: false
+                      pendingDecisions:
+                        - "AI-01"
+        "503":
+          $ref: "#/components/responses/DataUnavailable"
+        default:
+          $ref: "#/components/responses/UnexpectedError"
+      parameters:
+        -
+          $ref: "#/components/parameters/analysisId"
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "AI-01"
 components:
   securitySchemes:
-    bearerAuth: { type: http, scheme: bearer }
+    bearerAuth:
+      type: "http"
+      scheme: "bearer"
+      description: "身份提供商和凭证格式待确认，不预设 JWT。"
+  parameters:
+    listingId:
+      name: "listingId"
+      in: "path"
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    schoolId:
+      name: "schoolId"
+      in: "path"
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    clusterId:
+      name: "clusterId"
+      in: "path"
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    moduleId:
+      name: "moduleId"
+      in: "path"
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    conversationId:
+      name: "conversationId"
+      in: "path"
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    subscriptionId:
+      name: "subscriptionId"
+      in: "path"
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    analysisId:
+      name: "analysisId"
+      in: "path"
+      required: true
+      schema:
+        $ref: "#/components/schemas/OpaqueId"
+    Cursor:
+      name: "cursor"
+      in: "query"
+      schema:
+        type: "string"
+        minLength: 1
+      description: "首屏省略；后续不能改变查询、视窗、排序或访问主体。"
+    Limit:
+      name: "limit"
+      in: "query"
+      schema:
+        type: "integer"
+        minimum: 1
+        maximum: 100
+        default: 20
+    IdempotencyKey:
+      name: "Idempotency-Key"
+      in: "header"
+      required: true
+      schema:
+        type: "string"
+        minLength: 1
+      description: "客户端生成的重试键；同主体/操作/键/请求重放结果，不重复副作用。同键不同请求返回409。保存时长待部署确认。"
   responses:
-    Failure:
-      description: |
-        400 参数错误；401 登录失效；403 权限不足；404 不存在；
-        409 同步冲突；429 限流；5xx 服务错误。不得在错误中泄露锁定详情。
+    BadRequest:
+      description: "请求格式或参数不合法。"
       content:
-        application/json:
+        "application/json":
           schema:
-            type: object
-            required: [code, message, retryable]
-            properties:
-              code: { type: string }
-              message: { type: string }
-              retryable: { type: boolean }
-              requestId: { type: string }
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "BAD_REQUEST"
+              message: "请求参数不合法。"
+              requestId: "request-example-001"
+              retryable: false
+    Unauthorized:
+      description: "需要登录或凭证失效，不泄露敏感数据。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "AUTHENTICATION_REQUIRED"
+              message: "请登录后继续。"
+              requestId: "request-example-001"
+              retryable: false
+    Forbidden:
+      description: "主体无权执行操作。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "FORBIDDEN"
+              message: "当前账号无权执行此操作。"
+              requestId: "request-example-001"
+              retryable: false
+    NotFound:
+      description: "不存在或不能向当前主体披露资源存在。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "NOT_FOUND"
+              message: "资源不可用。"
+              requestId: "request-example-001"
+              retryable: false
+    Conflict:
+      description: "游标/快照、幂等冲突或同步策略未确认。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "CURSOR_EXPIRED"
+              message: "请保持查询条件并重新读取第一页。"
+              requestId: "request-example-001"
+              retryable: false
+    Unprocessable:
+      description: "最低价高于最高价、未知字典或价格口径缺失等语义错误。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "INVALID_FILTER"
+              message: "请检查筛选条件。"
+              requestId: "request-example-001"
+              retryable: false
+    TooManyRequests:
+      description: "服务限流，不表示 Credit 不足或已扣费。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "RATE_LIMITED"
+              message: "请求频繁，请稍后重试。"
+              requestId: "request-example-001"
+              retryable: true
+      headers:
+        Retry-After:
+          $ref: "#/components/headers/RetryAfter"
+    InternalError:
+      description: "内部错误，不返回堆栈。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "INTERNAL_ERROR"
+              message: "服务暂时出现问题。"
+              requestId: "request-example-001"
+              retryable: true
+    DataUnavailable:
+      description: "已确认能力的数据源/边界尚未接入或上游不可用。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+          example:
+            error:
+              code: "DATA_UNAVAILABLE"
+              message: "数据源暂不可用，没有返回开发样例。"
+              requestId: "request-example-001"
+              retryable: true
+    UnexpectedError:
+      description: "未预列状态也必须使用统一错误格式。"
+      content:
+        "application/json":
+          schema:
+            $ref: "#/components/schemas/ErrorEnvelope"
+    NoContent:
+      description: "操作完成，无响应体。"
+  headers:
+    RetryAfter:
+      description: "建议等待秒数，不表示 Credit 重置或套餐额度。"
+      schema:
+        type: "string"
+        pattern: "^\\d+$"
   schemas:
+    OpaqueId:
+      type: "string"
+      minLength: 1
+      description: "不透明 ID，客户端不得解析供应商记录、坐标或权限。"
+    Timestamp:
+      type: "string"
+      format: "date-time"
+    DecimalAmount:
+      type: "string"
+      pattern: "^(0|[1-9][0-9]*)(\\.[0-9]+)?$"
+      description: "非负十进制字符串，不使用二进制浮点表达金额。"
     LocalizedText:
-      type: object
-      required: [zh, en]
+      type: "object"
+      additionalProperties: false
       properties:
-        zh: { type: string }
-        en: { type: string }
-    Coordinate:
-      type: object
-      required: [latitude, longitude]
+        zh:
+          anyOf:
+            -
+              type: "string"
+              minLength: 1
+            -
+              type: "null"
+        en:
+          anyOf:
+            -
+              type: "string"
+              minLength: 1
+            -
+              type: "null"
+      required:
+        - "zh"
+        - "en"
+      description: "两种语言键始终存在；缺少翻译为 null，不冒充已翻译，至少一种非空。"
+      anyOf:
+        -
+          properties:
+            zh:
+              type: "string"
+              minLength: 1
+        -
+          properties:
+            en:
+              type: "string"
+              minLength: 1
+    Provenance:
+      type: "object"
+      additionalProperties: false
       properties:
-        latitude: { type: number, minimum: -90, maximum: 90 }
-        longitude: { type: number, minimum: -180, maximum: 180 }
-    Bounds:
-      type: object
-      required: [southWest, northEast]
+        provider:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+        asOf:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Timestamp"
+            -
+              type: "null"
+        referenceUrl:
+          anyOf:
+            -
+              type: "string"
+              format: "uri"
+              pattern: "^https://"
+            -
+              type: "null"
+      required:
+        - "provider"
+        - "asOf"
+      description: "未知来源为 null；不得伪造供应商或更新日期。具体数据源/授权待确认。"
+      x-confirmation-status: "data-source-pending"
+    PageRequest:
+      type: "object"
+      additionalProperties: false
       properties:
-        southWest: { $ref: '#/components/schemas/Coordinate' }
-        northEast: { $ref: '#/components/schemas/Coordinate' }
-    Boundary:
-      type: object
-      description: GeoJSON MultiPolygon，WGS84，经度在前；支持孔洞和多个多边形
-      required: [type, coordinates]
+        cursor:
+          type: "string"
+          minLength: 1
+        limit:
+          type: "integer"
+          minimum: 1
+          maximum: 100
+          default: 20
+      description: "首屏省略 cursor。后续请求保持筛选、排序、视窗和当前主体不变。"
+    PageInfo:
+      type: "object"
+      additionalProperties: false
       properties:
-        type: { const: MultiPolygon }
-        coordinates:
-          type: array
+        limit:
+          type: "integer"
+          minimum: 1
+          maximum: 100
+        nextCursor:
+          anyOf:
+            -
+              type: "string"
+              minLength: 1
+            -
+              type: "null"
+        hasMore:
+          type: "boolean"
+        total:
+          anyOf:
+            -
+              type: "integer"
+              minimum: 0
+            -
+              type: "null"
+      required:
+        - "limit"
+        - "nextCursor"
+        - "hasMore"
+      description: "游标不透明并绑定查询与权限；过期/上下文变化返回 409，不静默重置。total 可以缺失或 null，不能以 0 表示未知。"
+      oneOf:
+        -
+          properties:
+            hasMore:
+              const: true
+            nextCursor:
+              type: "string"
+              minLength: 1
+        -
+          properties:
+            hasMore:
+              const: false
+            nextCursor:
+              type: "null"
+    Error:
+      type: "object"
+      additionalProperties: false
+      properties:
+        code:
+          type: "string"
+          minLength: 1
+        message:
+          type: "string"
+          minLength: 1
+        requestId:
+          type: "string"
+          minLength: 1
+        retryable:
+          type: "boolean"
+        violations:
+          type: "array"
           items:
-            type: array
+            type: "object"
+            additionalProperties: false
+            properties:
+              path:
+                type: "string"
+              message:
+                type: "string"
+            required:
+              - "path"
+              - "message"
+        pendingDecisions:
+          type: "array"
+          items:
+            type: "string"
+      required:
+        - "code"
+        - "message"
+        - "requestId"
+        - "retryable"
+      description: "code 为稳定机器码；不返回堆栈、凭证、敏感房源、原始供应商报文。未知错误也遵循此结构。"
+    ErrorEnvelope:
+      type: "object"
+      additionalProperties: false
+      properties:
+        error:
+          $ref: "#/components/schemas/Error"
+      required:
+        - "error"
+    Coordinate:
+      type: "object"
+      additionalProperties: false
+      properties:
+        latitude:
+          type: "number"
+          minimum: -90
+          maximum: 90
+        longitude:
+          type: "number"
+          minimum: -180
+          maximum: 180
+      required:
+        - "latitude"
+        - "longitude"
+    Bounds:
+      type: "object"
+      additionalProperties: false
+      properties:
+        southWest:
+          $ref: "#/components/schemas/Coordinate"
+        northEast:
+          $ref: "#/components/schemas/Coordinate"
+      required:
+        - "southWest"
+        - "northEast"
+      description: "WGS84；southWest.latitude <= northEast.latitude；跨反子午线时 west 可大于 east。"
+    GeoJsonPolygon:
+      type: "object"
+      additionalProperties: false
+      properties:
+        type:
+          const: "Polygon"
+        coordinates:
+          type: "array"
+          items:
+            type: "array"
             items:
-              type: array
-              minItems: 4
+              type: "array"
+              prefixItems:
+                -
+                  type: "number"
+                  minimum: -180
+                  maximum: 180
+                -
+                  type: "number"
+                  minimum: -90
+                  maximum: 90
+              items: false
+              minItems: 2
+              maxItems: 2
+            minItems: 4
+            description: "闭合线性环，首末相同；经度在前，纬度在后。"
+          minItems: 1
+          description: "第一个为外环，后续为孔洞。"
+      required:
+        - "type"
+        - "coordinates"
+    GeoJsonMultiPolygon:
+      type: "object"
+      additionalProperties: false
+      properties:
+        type:
+          const: "MultiPolygon"
+        coordinates:
+          type: "array"
+          items:
+            type: "array"
+            items:
+              type: "array"
               items:
-                type: array
-                prefixItems: [{ type: number }, { type: number }]
+                type: "array"
+                prefixItems:
+                  -
+                    type: "number"
+                    minimum: -180
+                    maximum: 180
+                  -
+                    type: "number"
+                    minimum: -90
+                    maximum: 90
+                items: false
                 minItems: 2
                 maxItems: 2
-    AppConfig:
-      type: object
-      required: [propertyClusterThreshold, schoolClusterThreshold, marketCards]
-      properties:
-        propertyClusterThreshold: { type: integer, minimum: 1, default: 20 }
-        schoolClusterThreshold: { type: integer, minimum: 1, description: 学校单独配置，不复用房源阈值 }
-        marketCards:
-          type: array
-          items:
-            type: object
-            required: [id, type, layout, order, visible]
-            properties:
-              id: { type: string }
-              type: { type: string, examples: [presets, properties, agent, schools, news] }
-              layout: { type: string, examples: [chips, featured, horizontal, banner] }
-              order: { type: integer }
-              visible: { type: boolean }
-              title: { $ref: '#/components/schemas/LocalizedText' }
-              search: { $ref: '#/components/schemas/SearchRequest' }
-    SearchRequest:
-      type: object
-      required: [transaction]
+              minItems: 4
+              description: "闭合线性环，首末相同；经度在前，纬度在后。"
+            minItems: 1
+            description: "第一个为外环，后续为孔洞。"
+          minItems: 1
+      required:
+        - "type"
+        - "coordinates"
+    Boundary:
+      type: "object"
       additionalProperties: false
       properties:
-        transaction: { enum: [sale, rent] }
-        query: { type: string }
-        category: { enum: [Freehold, Condo, Commercial] }
-        statuses: { type: array, items: { enum: [Active, Sold, Delisted] }, default: [Active] }
-        municipalityId: { type: string }
-        communityId: { type: string }
-        propertyTypes: { type: array, items: { type: string }, description: 类型值来自已确认 taxonomy，待补充 }
-        minPrice: { type: number, minimum: 0 }
-        maxPrice: { type: number, minimum: 0 }
-        minBedrooms: { type: integer, minimum: 0 }
-        minBathrooms: { type: integer, minimum: 0 }
-        minParking: { type: integer, minimum: 0 }
-        near: { $ref: '#/components/schemas/Coordinate' }
-        radiusKm: { type: number, exclusiveMinimum: 0, default: 5 }
-        schoolId: { type: string, description: 服务端按真实学区边界匹配，不用圆形范围代替 }
-        listingIds: { type: array, items: { type: string } }
-        sort: { enum: [priceAsc, priceDesc, bedroomsDesc, newest], default: priceAsc }
-        cursor: { type: string }
-        limit: { type: integer, minimum: 1, maximum: 100, default: 20 }
+        availability:
+          enum:
+            - "available"
+            - "unavailable"
+            - "pending"
+        geometry:
+          oneOf:
+            -
+              $ref: "#/components/schemas/GeoJsonPolygon"
+            -
+              $ref: "#/components/schemas/GeoJsonMultiPolygon"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+        version:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+      required:
+        - "availability"
+        - "geometry"
+        - "source"
+        - "version"
+      description: "真实行政/学区边界；来源或版本未确认时明确返回 pending/null，绝不以圆形范围或演示几何冒充。"
+      allOf:
+        -
+          if:
+            properties:
+              availability:
+                const: "available"
+          then:
+            properties:
+              geometry:
+                oneOf:
+                  -
+                    $ref: "#/components/schemas/GeoJsonPolygon"
+                  -
+                    $ref: "#/components/schemas/GeoJsonMultiPolygon"
+          else:
+            properties:
+              geometry:
+                type: "null"
+    RegionRef:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        name:
+          type: "string"
+          minLength: 1
+      required:
+        - "id"
+        - "name"
+    Region:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        name:
+          type: "string"
+          minLength: 1
+        level:
+          enum:
+            - "municipality"
+            - "community"
+        parentId:
+          anyOf:
+            -
+              $ref: "#/components/schemas/OpaqueId"
+            -
+              type: "null"
+      required:
+        - "id"
+        - "name"
+        - "level"
+        - "parentId"
+      description: "市政为一级、社区为二级；社区 parentId 必须引用市政，实际 ID/边界由数据源提供，待确认。"
+    DictionaryEntry:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        label:
+          $ref: "#/components/schemas/LocalizedText"
+      required:
+        - "id"
+        - "label"
+    ListingOptions:
+      type: "object"
+      additionalProperties: false
+      properties:
+        categories:
+          type: "array"
+          items:
+            type: "string"
+        statuses:
+          type: "array"
+          items:
+            type: "string"
+        propertyTypes:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/DictionaryEntry"
+        garageDefinition:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+        parkingDefinition:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+      required:
+        - "categories"
+        - "statuses"
+        - "propertyTypes"
+        - "garageDefinition"
+        - "parkingDefinition"
+        - "source"
+      description: "类别/状态是已确认筛选；实际供应商映射和物业类型字典待确认。车库和停车位的口径未知时不推算总数。"
+    ListingFilters:
+      type: "object"
+      additionalProperties: false
+      properties:
+        transaction:
+          enum:
+            - "sale"
+            - "rent"
+        query:
+          type: "string"
+        category:
+          enum:
+            - "Freehold"
+            - "Condo"
+            - "Commercial"
+        statuses:
+          type: "array"
+          items:
+            enum:
+              - "Active"
+              - "Sold"
+              - "Delisted"
+          minItems: 1
+          uniqueItems: true
+          default:
+            - "Active"
+        municipalityId:
+          $ref: "#/components/schemas/OpaqueId"
+        communityId:
+          $ref: "#/components/schemas/OpaqueId"
+        propertyTypeIds:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OpaqueId"
+          uniqueItems: true
+        minPrice:
+          $ref: "#/components/schemas/DecimalAmount"
+        maxPrice:
+          $ref: "#/components/schemas/DecimalAmount"
+        currency:
+          type: "string"
+          pattern: "^[A-Z]{3}$"
+          description: "价格筛选币种；市场默认币种待确认，无法确定时返回 422，不猜测币种或汇率。"
+        minBedrooms:
+          type: "number"
+          minimum: 0
+        minBathrooms:
+          type: "number"
+          minimum: 0
+        minGarageSpaces:
+          type: "integer"
+          minimum: 0
+          description: "待确认供应商口径，不自行与停车位相加。"
+          x-confirmation-status: "field-definition-pending"
+        minParkingSpaces:
+          type: "integer"
+          minimum: 0
+          description: "总停车/室外停车定义待确认，由 listing-options 提供。"
+          x-confirmation-status: "field-definition-pending"
+        near:
+          $ref: "#/components/schemas/Coordinate"
+        radiusKm:
+          type: "number"
+          exclusiveMinimum: 0
+          default: 5
+        schoolId:
+          $ref: "#/components/schemas/OpaqueId"
+        sort:
+          enum:
+            - "priceAsc"
+            - "priceDesc"
+            - "bedroomsDesc"
+          default: "priceAsc"
+      required:
+        - "transaction"
+      description: "无 near/市政/社区/schoolId 时默认 Toronto；规范 ID 解析待数据源确认，无法解析返回 503。near 半径默认 5km；radiusKm 只能与 near 一起用。schoolId 按真实边界查找，不用半径代替。minPrice<=maxPrice；同价按稳定不透明 ID 次序分页，不同币种/租金周期不得直接混排。"
+      dependentRequired:
+        communityId:
+          - "municipalityId"
+        radiusKm:
+          - "near"
+      allOf:
+        -
+          not:
+            required:
+              - "near"
+              - "municipalityId"
+        -
+          not:
+            required:
+              - "near"
+              - "schoolId"
+        -
+          not:
+            required:
+              - "municipalityId"
+              - "schoolId"
+    FilterSelection:
+      type: "object"
+      additionalProperties: false
+      properties:
+        kind:
+          const: "filters"
+        filters:
+          $ref: "#/components/schemas/ListingFilters"
+      required:
+        - "kind"
+        - "filters"
+    IdSelection:
+      type: "object"
+      additionalProperties: false
+      properties:
+        kind:
+          const: "ids"
+        listingIds:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OpaqueId"
+          uniqueItems: true
+      required:
+        - "kind"
+        - "listingIds"
+      description: "精确结果集合，不再叠加旧区域/买租/类别条件。空集合返回空结果，不代表全部。逐个 ID 仍须鉴权/脱敏。"
+    ListingSelection:
+      oneOf:
+        -
+          $ref: "#/components/schemas/FilterSelection"
+        -
+          $ref: "#/components/schemas/IdSelection"
+      discriminator:
+        propertyName: "kind"
+        mapping:
+          filters: "#/components/schemas/FilterSelection"
+          ids: "#/components/schemas/IdSelection"
+    ListingSearchRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        selection:
+          $ref: "#/components/schemas/ListingSelection"
+        page:
+          $ref: "#/components/schemas/PageRequest"
+      required:
+        - "selection"
+    Price:
+      type: "object"
+      additionalProperties: false
+      properties:
+        amount:
+          $ref: "#/components/schemas/DecimalAmount"
+        currency:
+          type: "string"
+          pattern: "^[A-Z]{3}$"
+        period:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+      required:
+        - "amount"
+        - "currency"
+        - "period"
+      description: "必须显式给出实际币种，不预设 CAD。period 是租金对应周期，其值及来源口径待确认；买卖价为 null。价格未知时整个 price=null，不填 0。"
+      x-pending-fields:
+        - "币种的实际来源与默认值"
+        - "租金周期取值与比较口径"
+    Photo:
+      type: "object"
+      additionalProperties: false
+      properties:
+        url:
+          type: "string"
+          format: "uri"
+          pattern: "^https://"
+        alt:
+          anyOf:
+            -
+              $ref: "#/components/schemas/LocalizedText"
+            -
+              type: "null"
+      required:
+        - "url"
+      description: "仅返回已授权照片。无图返回空数组，坏链接由客户端统一占位；不猜测供应商照片地址。"
+    PublicListing:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        access:
+          const: "public"
+        transaction:
+          enum:
+            - "sale"
+            - "rent"
+        price:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Price"
+            -
+              type: "null"
+        address:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+        municipality:
+          anyOf:
+            -
+              $ref: "#/components/schemas/RegionRef"
+            -
+              type: "null"
+        community:
+          anyOf:
+            -
+              $ref: "#/components/schemas/RegionRef"
+            -
+              type: "null"
+        bedrooms:
+          anyOf:
+            -
+              type: "number"
+              minimum: 0
+            -
+              type: "null"
+        bathrooms:
+          anyOf:
+            -
+              type: "number"
+              minimum: 0
+            -
+              type: "null"
+        garageSpaces:
+          anyOf:
+            -
+              type: "integer"
+              minimum: 0
+            -
+              type: "null"
+        parkingSpaces:
+          anyOf:
+            -
+              type: "integer"
+              minimum: 0
+            -
+              type: "null"
+        status:
+          anyOf:
+            -
+              enum:
+                - "Active"
+                - "Sold"
+                - "Delisted"
+            -
+              type: "null"
+        propertyType:
+          anyOf:
+            -
+              $ref: "#/components/schemas/DictionaryEntry"
+            -
+              type: "null"
+        category:
+          anyOf:
+            -
+              enum:
+                - "Freehold"
+                - "Condo"
+                - "Commercial"
+            -
+              type: "null"
+        photos:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Photo"
+        location:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Coordinate"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+      required:
+        - "id"
+        - "access"
+        - "transaction"
+        - "price"
+        - "address"
+        - "municipality"
+        - "community"
+        - "bedrooms"
+        - "bathrooms"
+        - "garageSpaces"
+        - "parkingSpaces"
+        - "status"
+        - "propertyType"
+        - "category"
+        - "photos"
+        - "location"
+        - "source"
+      description: "卡片/地图允许公开的字段。缺失明确用 null/空数组，不编造；public 只表示本次响应有权公开。来源字段与口径仍待确认。"
+    PublicListingDetail:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        access:
+          const: "public"
+        transaction:
+          enum:
+            - "sale"
+            - "rent"
+        price:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Price"
+            -
+              type: "null"
+        address:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+        municipality:
+          anyOf:
+            -
+              $ref: "#/components/schemas/RegionRef"
+            -
+              type: "null"
+        community:
+          anyOf:
+            -
+              $ref: "#/components/schemas/RegionRef"
+            -
+              type: "null"
+        bedrooms:
+          anyOf:
+            -
+              type: "number"
+              minimum: 0
+            -
+              type: "null"
+        bathrooms:
+          anyOf:
+            -
+              type: "number"
+              minimum: 0
+            -
+              type: "null"
+        garageSpaces:
+          anyOf:
+            -
+              type: "integer"
+              minimum: 0
+            -
+              type: "null"
+        parkingSpaces:
+          anyOf:
+            -
+              type: "integer"
+              minimum: 0
+            -
+              type: "null"
+        status:
+          anyOf:
+            -
+              enum:
+                - "Active"
+                - "Sold"
+                - "Delisted"
+            -
+              type: "null"
+        propertyType:
+          anyOf:
+            -
+              $ref: "#/components/schemas/DictionaryEntry"
+            -
+              type: "null"
+        category:
+          anyOf:
+            -
+              enum:
+                - "Freehold"
+                - "Condo"
+                - "Commercial"
+            -
+              type: "null"
+        photos:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Photo"
+        location:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Coordinate"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+        description:
+          anyOf:
+            -
+              $ref: "#/components/schemas/LocalizedText"
+            -
+              type: "null"
+      required:
+        - "id"
+        - "access"
+        - "transaction"
+        - "price"
+        - "address"
+        - "municipality"
+        - "community"
+        - "bedrooms"
+        - "bathrooms"
+        - "garageSpaces"
+        - "parkingSpaces"
+        - "status"
+        - "propertyType"
+        - "category"
+        - "photos"
+        - "location"
+        - "source"
+        - "description"
+      description: "v1 详情仅包含已明确的房源字段及描述；面积单位、经纪信息、历史成交、MLS 专有字段等待确认，不自行补入。"
+    LockedListing:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        access:
+          const: "locked"
+      required:
+        - "id"
+        - "access"
+      description: "唯一受限房源形状；禁止包含价格、地址、社区、卧卫/车位、图片 URL、坐标或原始记录。客户端用通用毛玻璃占位；登录后仍由服务端核验权限。"
     Listing:
       oneOf:
-        - { $ref: '#/components/schemas/PublicListing' }
-        - { $ref: '#/components/schemas/LockedListing' }
-      discriminator: { propertyName: access }
-    LockedListing:
-      type: object
-      additionalProperties: false
-      required: [id, access]
-      properties:
-        id: { type: string }
-        access: { const: locked }
-    PublicListing:
-      type: object
-      required: [id, access, price, currency, transaction, address, community, municipality, bedrooms, bathrooms, parking, status, propertyType, category, photos, location]
-      properties:
-        id: { type: string }
-        access: { const: public }
-        price: { type: number, minimum: 0 }
-        currency: { const: CAD }
-        transaction: { enum: [sale, rent] }
-        address: { type: string }
-        community: { type: string }
-        municipality: { type: string }
-        bedrooms: { type: number, minimum: 0 }
-        bathrooms: { type: number, minimum: 0 }
-        parking: { type: integer, minimum: 0 }
-        status: { enum: [Active, Sold, Delisted] }
-        propertyType: { type: string }
-        category: { enum: [Freehold, Condo, Commercial] }
-        photos: { type: array, items: { type: string, format: uri, pattern: '^https://' } }
-        location: { $ref: '#/components/schemas/Coordinate' }
-        description: { $ref: '#/components/schemas/LocalizedText' }
+        -
+          $ref: "#/components/schemas/PublicListing"
+        -
+          $ref: "#/components/schemas/LockedListing"
+      discriminator:
+        propertyName: "access"
+        mapping:
+          public: "#/components/schemas/PublicListing"
+          locked: "#/components/schemas/LockedListing"
+    ListingDetail:
+      oneOf:
+        -
+          $ref: "#/components/schemas/PublicListingDetail"
+        -
+          $ref: "#/components/schemas/LockedListing"
+      discriminator:
+        propertyName: "access"
+        mapping:
+          public: "#/components/schemas/PublicListingDetail"
+          locked: "#/components/schemas/LockedListing"
     ListingPage:
-      type: object
-      required: [items, total]
+      type: "object"
+      additionalProperties: false
       properties:
-        items: { type: array, items: { $ref: '#/components/schemas/Listing' } }
-        total: { type: integer, minimum: 0 }
-        nextCursor: { type: [string, 'null'] }
-    ListingPoint:
-      type: object
-      required: [kind, listing, position]
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Listing"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    RegionPage:
+      type: "object"
+      additionalProperties: false
       properties:
-        kind: { const: listing }
-        listing: { $ref: '#/components/schemas/Listing' }
-        position: { $ref: '#/components/schemas/Coordinate' }
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Region"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    MapRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        selection:
+          $ref: "#/components/schemas/ListingSelection"
+        bounds:
+          $ref: "#/components/schemas/Bounds"
+        zoom:
+          type: "number"
+          minimum: 0
+        page:
+          $ref: "#/components/schemas/PageRequest"
+      required:
+        - "selection"
+        - "bounds"
+        - "zoom"
+      description: "游标绑定 selection/bounds/zoom 和权限，视窗变化后重新从首屏请求。最大缩放由实际 SDK/配置决定，不硬编码未确认上限。"
     Cluster:
-      type: object
-      required: [kind, id, count, position, bounds]
+      type: "object"
+      additionalProperties: false
       properties:
-        kind: { const: cluster }
-        id: { type: string }
-        count: { type: integer, minimum: 2 }
-        position: { $ref: '#/components/schemas/Coordinate' }
-        bounds: { $ref: '#/components/schemas/Bounds' }
+        kind:
+          const: "cluster"
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        domain:
+          enum:
+            - "listing"
+            - "school"
+        count:
+          type: "integer"
+          minimum: 2
+        position:
+          $ref: "#/components/schemas/Coordinate"
+        bounds:
+          $ref: "#/components/schemas/Bounds"
+        expansionZoom:
+          anyOf:
+            -
+              type: "number"
+              minimum: 0
+            -
+              type: "null"
+      required:
+        - "kind"
+        - "id"
+        - "domain"
+        - "count"
+        - "position"
+        - "bounds"
+        - "expansionZoom"
+      description: "只包含当前查询/视窗/权限下的公开数据。聚合 ID 不透明且绑定快照，过期返回 409。数量<=对应阈值可读列表，超过阈值先放大；到最大缩放仍可读取大聚合列表，不用阈值截断数据。"
+    ListingCluster:
+      allOf:
+        -
+          $ref: "#/components/schemas/Cluster"
+        -
+          properties:
+            domain:
+              const: "listing"
+    SchoolCluster:
+      allOf:
+        -
+          $ref: "#/components/schemas/Cluster"
+        -
+          properties:
+            domain:
+              const: "school"
+    ListingMapPoint:
+      type: "object"
+      additionalProperties: false
+      properties:
+        kind:
+          const: "listing"
+        position:
+          $ref: "#/components/schemas/Coordinate"
+        listing:
+          $ref: "#/components/schemas/PublicListing"
+      required:
+        - "kind"
+        - "position"
+        - "listing"
+      description: "仅公开房源可进入点与聚合；锁定数据不进入位置/计数/几何范围，避免泄露。可公开的粗位置策略待另行确认后扩展。"
+    ListingMapPage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            oneOf:
+              -
+                $ref: "#/components/schemas/ListingMapPoint"
+              -
+                $ref: "#/components/schemas/ListingCluster"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    SchoolSearchRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        bounds:
+          $ref: "#/components/schemas/Bounds"
+        zoom:
+          type: "number"
+          minimum: 0
+        page:
+          $ref: "#/components/schemas/PageRequest"
+      required:
+        - "bounds"
+        - "zoom"
+    SchoolRank:
+      type: "object"
+      additionalProperties: false
+      properties:
+        position:
+          type: "integer"
+          minimum: 1
+        source:
+          $ref: "#/components/schemas/Provenance"
+        year:
+          anyOf:
+            -
+              type: "integer"
+            -
+              type: "null"
+        scope:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+      required:
+        - "position"
+        - "source"
+        - "year"
+        - "scope"
+      description: "排名机构、年份、范围随真实值返回。未知时 School.rank=null，不填演示排名。"
+      x-confirmation-status: "data-source-pending"
+    SchoolScore:
+      type: "object"
+      additionalProperties: false
+      properties:
+        label:
+          $ref: "#/components/schemas/LocalizedText"
+        value:
+          type: "number"
+        scale:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+        year:
+          anyOf:
+            -
+              type: "integer"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+      required:
+        - "label"
+        - "value"
+        - "scale"
+        - "year"
+        - "source"
+      description: "成绩项目、尺度、年份和来源待确认。不预设满分 10/100、具体考试或分数，无真实成绩返回空数组。"
+      x-confirmation-status: "data-source-pending"
     School:
-      type: object
-      required: [id, name, location]
+      type: "object"
+      additionalProperties: false
       properties:
-        id: { type: string }
-        name: { type: string }
-        rank: { type: [integer, 'null'], minimum: 1 }
-        score: { type: [number, 'null'] }
-        scoreYear: { type: integer }
-        rankingSource: { type: string }
-        location: { $ref: '#/components/schemas/Coordinate' }
-        boundary: { $ref: '#/components/schemas/Boundary' }
-    SyncState:
-      type: object
-      required: [favorites, conversations]
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        name:
+          type: "string"
+          minLength: 1
+        location:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Coordinate"
+            -
+              type: "null"
+        rank:
+          anyOf:
+            -
+              $ref: "#/components/schemas/SchoolRank"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+      required:
+        - "id"
+        - "name"
+        - "location"
+        - "rank"
+        - "source"
+    SchoolDetail:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        name:
+          type: "string"
+          minLength: 1
+        location:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Coordinate"
+            -
+              type: "null"
+        rank:
+          anyOf:
+            -
+              $ref: "#/components/schemas/SchoolRank"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+        scores:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/SchoolScore"
+        boundary:
+          $ref: "#/components/schemas/Boundary"
+      required:
+        - "id"
+        - "name"
+        - "location"
+        - "rank"
+        - "source"
+        - "scores"
+        - "boundary"
+    SchoolMapPoint:
+      type: "object"
+      additionalProperties: false
+      properties:
+        kind:
+          const: "school"
+        position:
+          $ref: "#/components/schemas/Coordinate"
+        school:
+          $ref: "#/components/schemas/School"
+      required:
+        - "kind"
+        - "position"
+        - "school"
+    SchoolPage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/School"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    SchoolMapPage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            oneOf:
+              -
+                $ref: "#/components/schemas/SchoolMapPoint"
+              -
+                $ref: "#/components/schemas/SchoolCluster"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    SchoolListingSearchRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        filters:
+          $ref: "#/components/schemas/ListingFilters"
+        page:
+          $ref: "#/components/schemas/PageRequest"
+      required:
+        - "filters"
+      description: "schoolId 从路径取得；过滤器只能提供非地理条件，不允许再提供 schoolId/near/行政区或精确 ID 集合。"
+      allOf:
+        -
+          properties:
+            filters:
+              not:
+                anyOf:
+                  -
+                    required:
+                      - "schoolId"
+                  -
+                    required:
+                      - "near"
+                  -
+                    required:
+                      - "radiusKm"
+                  -
+                    required:
+                      - "municipalityId"
+                  -
+                    required:
+                      - "communityId"
+    Favorite:
+      type: "object"
+      additionalProperties: false
+      properties:
+        listingId:
+          $ref: "#/components/schemas/OpaqueId"
+        listing:
+          $ref: "#/components/schemas/Listing"
+        savedAt:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Timestamp"
+            -
+              type: "null"
+      required:
+        - "listingId"
+        - "listing"
+        - "savedAt"
+      description: "listingId 必须等于 listing.id；收藏不授予额外访问权，受限房源仍只有 LockedListing。"
+    FavoritePage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Favorite"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    Message:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        role:
+          enum:
+            - "user"
+            - "assistant"
+        content:
+          type: "string"
+          minLength: 1
+        createdAt:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Timestamp"
+            -
+              type: "null"
+      required:
+        - "id"
+        - "role"
+        - "content"
+        - "createdAt"
+    ConversationSummary:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        title:
+          type: "string"
+        updatedAt:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Timestamp"
+            -
+              type: "null"
+      required:
+        - "id"
+        - "title"
+        - "updatedAt"
+    ConversationPage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/ConversationSummary"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    MessagePage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Message"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    AgentMessageRequest:
+      type: "object"
+      additionalProperties: false
+      properties:
+        clientMessageId:
+          $ref: "#/components/schemas/OpaqueId"
+        clientConversationId:
+          $ref: "#/components/schemas/OpaqueId"
+        message:
+          type: "string"
+          minLength: 1
+        context:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Message"
+      required:
+        - "clientMessageId"
+        - "clientConversationId"
+        - "message"
+      description: "游客历史留在本地，只发送当前会话必要上下文。客户端 ID 用于关联/去重，不能当作访问凭证。匿名保存、限额、收费规则待确认；本操作不声明自动扣 Credit。"
+    AgentReply:
+      type: "object"
+      additionalProperties: false
+      properties:
+        clientConversationId:
+          $ref: "#/components/schemas/OpaqueId"
+        message:
+          $ref: "#/components/schemas/Message"
+        selection:
+          anyOf:
+            -
+              $ref: "#/components/schemas/ListingSelection"
+            -
+              type: "null"
+        preview:
+          anyOf:
+            -
+              $ref: "#/components/schemas/ListingPage"
+            -
+              type: "null"
+      required:
+        - "clientConversationId"
+        - "message"
+        - "selection"
+        - "preview"
+      description: "首屏只渲染少量预览；查看全部和地图用结构化 selection 查询，不能从回复文字反推字段。未执行真实 AI 时不能伪装成功。"
+    GuestConversation:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        messages:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/Message"
+      required:
+        - "id"
+        - "messages"
+    GuestStateSyncRequest:
+      type: "object"
+      additionalProperties: false
       properties:
         favorites:
-          type: array
+          type: "array"
           items:
-            type: object
-            required: [listingId, deleted, updatedAt]
-            properties:
-              listingId: { type: string }
-              deleted: { type: boolean }
-              updatedAt: { type: string, format: date-time }
+            $ref: "#/components/schemas/OpaqueId"
+          uniqueItems: true
         conversations:
-          type: array
+          type: "array"
           items:
-            type: object
-            required: [id, messages]
-            properties:
-              id: { type: string }
-              messages:
-                type: array
-                items:
-                  type: object
-                  required: [id, role, content, createdAt]
-                  properties:
-                    id: { type: string }
-                    role: { enum: [user, assistant] }
-                    content: { type: string }
-                    createdAt: { type: string, format: date-time }
+            $ref: "#/components/schemas/GuestConversation"
+      required:
+        - "favorites"
+        - "conversations"
+      description: "登录后待合并快照，不表示覆盖或删除云端缺失记录；只允许当前用户授权的数据，mock 不可上传。冲突/删除合并策略未确认时返回 409，客户端保留本地数据。"
+      x-pending-decisions:
+        - "SYNC-01"
+    GuestStateSyncResult:
+      type: "object"
+      additionalProperties: false
+      properties:
+        syncId:
+          $ref: "#/components/schemas/OpaqueId"
+        status:
+          const: "applied"
+        favorites:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OpaqueId"
+          uniqueItems: true
+        conversationIds:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OpaqueId"
+          uniqueItems: true
+      required:
+        - "syncId"
+        - "status"
+        - "favorites"
+        - "conversationIds"
+      description: "只在规则已确认且持久化成功后返回合并后的 ID 集合。随后分页读取详情；成功确认前不得清除本地待同步数据。"
+      x-pending-decisions:
+        - "SYNC-01"
+    MarketCategory:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        title:
+          $ref: "#/components/schemas/LocalizedText"
+        order:
+          type: "integer"
+        iconToken:
+          anyOf:
+            -
+              type: "string"
+            -
+              type: "null"
+      required:
+        - "id"
+        - "title"
+        - "order"
+      description: "分类和语义图标 token 由配置提供，图标字典待确认；不执行远程 HTML/SVG 图标代码。"
+    MarketModule:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        type:
+          type: "string"
+          minLength: 1
+        layout:
+          type: "string"
+          minLength: 1
+        title:
+          $ref: "#/components/schemas/LocalizedText"
+        subtitle:
+          anyOf:
+            -
+              $ref: "#/components/schemas/LocalizedText"
+            -
+              type: "null"
+        order:
+          type: "integer"
+        visible:
+          type: "boolean"
+        categoryIds:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/OpaqueId"
+          uniqueItems: true
+        selection:
+          anyOf:
+            -
+              $ref: "#/components/schemas/ListingSelection"
+            -
+              type: "null"
+      required:
+        - "id"
+        - "type"
+        - "layout"
+        - "title"
+        - "subtitle"
+        - "order"
+        - "visible"
+        - "categoryIds"
+      description: "配置控制类型/布局/顺序/显示；房源合集独立自动加载，不要求用户点击搜索词。布局示例 carousel/horizontal/masonry/table。未知类型安全忽略、未知布局用普通列表；运营内容从模块房源端点读取，不暴露数据源 URL。"
+      x-layout-examples:
+        - "carousel"
+        - "horizontal"
+        - "masonry"
+        - "table"
+        - "banner"
+    MarketCategoryPage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/MarketCategory"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    MarketModulePage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/MarketModule"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    AppConfig:
+      type: "object"
+      additionalProperties: false
+      properties:
+        propertyClusterThreshold:
+          type: "integer"
+          minimum: 1
+          default: 20
+        schoolClusterThreshold:
+          anyOf:
+            -
+              type: "integer"
+              minimum: 1
+            -
+              type: "null"
+        maximumMapZoom:
+          anyOf:
+            -
+              type: "number"
+              minimum: 0
+            -
+              type: "null"
+        discovery:
+          type: "object"
+          additionalProperties: false
+          properties:
+            fallbackMunicipalityName:
+              const: "Toronto"
+            fallbackMunicipalityId:
+              anyOf:
+                -
+                  $ref: "#/components/schemas/OpaqueId"
+                -
+                  type: "null"
+            defaultRadiusKm:
+              type: "number"
+              exclusiveMinimum: 0
+              default: 5
+          required:
+            - "fallbackMunicipalityName"
+            - "fallbackMunicipalityId"
+            - "defaultRadiusKm"
+        capabilities:
+          type: "object"
+          additionalProperties: false
+          properties:
+            schools:
+              enum:
+                - "available"
+                - "unavailable"
+                - "pending"
+            subscriptions:
+              const: "pending"
+            credits:
+              const: "pending"
+            analyses:
+              const: "pending"
+          required:
+            - "schools"
+            - "subscriptions"
+            - "credits"
+            - "analyses"
+      required:
+        - "propertyClusterThreshold"
+        - "schoolClusterThreshold"
+        - "maximumMapZoom"
+        - "discovery"
+        - "capabilities"
+      description: "房源阈值默认20。学校阈值独立、无臆定默认值，未确认时为null且schools=pending，不得复用房源阈值。最大缩放由真实SDK/服务能力提供。Toronto规范ID待数据源确认；模块配置另从 /v1/market/modules 读取。"
+    NewsItem:
+      type: "object"
+      additionalProperties: false
+      properties:
+        id:
+          $ref: "#/components/schemas/OpaqueId"
+        title:
+          $ref: "#/components/schemas/LocalizedText"
+        summary:
+          $ref: "#/components/schemas/LocalizedText"
+        sourceUrl:
+          type: "string"
+          format: "uri"
+          pattern: "^https://"
+        publishedAt:
+          anyOf:
+            -
+              $ref: "#/components/schemas/Timestamp"
+            -
+              type: "null"
+        source:
+          $ref: "#/components/schemas/Provenance"
+      required:
+        - "id"
+        - "title"
+        - "summary"
+        - "sourceUrl"
+        - "publishedAt"
+        - "source"
+      description: "来源/翻译/许可待确认。原文 URL 由已授权 API 给出，缺少翻译为 null，不臆造摘要或链接。"
+    NewsPage:
+      type: "object"
+      additionalProperties: false
+      properties:
+        items:
+          type: "array"
+          items:
+            $ref: "#/components/schemas/NewsItem"
+        page:
+          $ref: "#/components/schemas/PageInfo"
+      required:
+        - "items"
+        - "page"
+    SubscriptionCreateRequest:
+      type: "object"
+      additionalProperties: false
+      properties: {}
+      description: "订阅目标、通知和付费含义未确认；当前只有空占位请求。操作必须返回 501，不创建订阅。"
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "SUB-01"
+    AnalysisCreateRequest:
+      type: "object"
+      additionalProperties: false
+      properties: {}
+      description: "专用分析输入/报告/执行方式/Credit关系未确认；当前只有空占位请求。操作必须返回501，不启动任务。"
+      x-confirmation-status: "pending"
+      x-pending-decisions:
+        - "AI-01"
+x-security-invariants:
+  - "受限房源必须由服务端脱敏；LockedListing仅id与access。"
+  - "地图只聚合本次可公开房源，不以数量、边界或坐标泄露受限内容。"
+  - "账户数据按身份隔离；缓存必须区分授权身份，退出登录清除敏感缓存。"
+  - "公开资源允许省略Authorization；若主动提供无效凭据则401，不静默降级。"
+  - "pending订阅、Credit、分析端点不执行副作用；不得从示例推断计费。"
+  - "所有示例为合成契约数据；生产环境不得以mock替代不可用数据源。"
