@@ -1,8 +1,35 @@
+import '../map/property_map.dart';
+import '../../data/guest_agent.dart';
+import '../../data/models.dart';
+import '../../data/repository.dart';
+import 'guest_agent_message.dart';
+import '../../data/agent_mortgage_fixture.dart';
+import '../../data/agent_mortgage_transport.dart';
+import '../generative_ui/protocol.dart';
+import 'agent_fixture_message.dart';
+
+import 'package:flutter/foundation.dart';
+
+import '../generative_ui/demo_page.dart';
+import '../../core/app_language.dart';
+
 import 'package:flutter/material.dart';
+
 import '../../core/catalog.dart';
 import '../../data/app_state.dart';
 
-import '../../ui.dart';
+import '../../widgets/property_cards/property_cards.dart';
+import '../../ui.dart'
+    hide
+        PropertyCard,
+        SmallPropertyCard,
+        LargePropertyCard,
+        PropertyTable,
+        PropertyTableRow,
+        PropertyPhoto,
+        FavoriteButton,
+        LockedListingSurface,
+        PropertyCarousel;
 
 class AgentPage extends StatefulWidget {
   const AgentPage({
@@ -12,10 +39,12 @@ class AgentPage extends StatefulWidget {
     required this.onMap,
     required this.navigation,
     this.keyboardVisible = false,
+    this.onMapQuery,
   });
   final AppState state;
   final void Function(Property, List<Property>) onOpen;
   final ValueChanged<List<Property>> onMap;
+  final ValueChanged<Query>? onMapQuery;
   final Widget navigation;
   final bool keyboardVisible;
   @override
@@ -34,6 +63,16 @@ class _AgentPageState extends State<AgentPage>
   final scroll = ScrollController();
   String id = DateTime.now().microsecondsSinceEpoch.toString();
   List<String> messages = [];
+  List<GuestAgentMessage> guestMessages = [];
+  final Map<String, GuestAgentReply<Property>> guestReplies = {};
+  GuestAgentMessage? pendingGuest;
+  bool get guest =>
+      widget.state.repository is ApiRepository &&
+      !widget.state.mortgageFixtureEnabled;
+
+  List<Map<String, dynamic>> fixtureSnapshots = [];
+  List<int> fixtureTurns = [];
+  UiProtocol? fixtureProtocol;
   List<Property> results = [];
   bool busy = false, allSuggestions = false, dragging = false;
   int generation = 0;
@@ -41,8 +80,130 @@ class _AgentPageState extends State<AgentPage>
   @override
   void initState() {
     super.initState();
+    if (widget.state.mortgageHttpEnabled) {
+      id = AgentMortgageFixture.identity('conversation');
+    }
+    input.addListener(searchChanged);
     inputFocus.addListener(focusChanged);
     historySearch.addListener(searchChanged);
+    final adapter = widget.state.mortgageFixture;
+    if (adapter != null) {
+      adapter.protocol.then((value) {
+        if (mounted) setState(() => fixtureProtocol = value);
+      });
+    }
+    if (widget.state.mortgageHttpEnabled) refreshHistory();
+  }
+
+  Future<void> refreshHistory() async {
+    try {
+      await widget.state.refreshRemoteHistory();
+      if (mounted) setState(() {});
+    } catch (e) {
+      if (mounted) {
+        setState(
+          () => error = e is MortgageTransportError
+              ? e.toString()
+              : 'Remote conversation history unavailable.',
+        );
+      }
+    }
+  }
+
+  void watchSnapshots(int request, int turn) {
+    widget.state.mortgageFixture?.onSnapshot = (snapshot) {
+      if (!mounted || request != generation) return;
+      setState(() {
+        id = snapshot['clientConversationId'] as String? ?? id;
+        final index = fixtureSnapshots.indexWhere(
+          (s) => s['message']['id'] == snapshot['message']['id'],
+        );
+        if (index < 0) {
+          fixtureSnapshots.add(snapshot);
+          fixtureTurns.add(turn);
+        } else {
+          fixtureSnapshots[index] = snapshot;
+        }
+      });
+    };
+  }
+
+  void stopTransport() {
+    final adapter = widget.state.mortgageFixture;
+    adapter?.onSnapshot = null;
+    adapter?.cancel();
+  }
+
+  @override
+  void deactivate() {
+    generation++;
+    busy = false;
+    stopTransport();
+    super.deactivate();
+  }
+
+  void saveConfirmed() => widget.state.saveConversation(
+    id,
+    messages,
+    fixtureSnapshots: fixtureSnapshots,
+    fixtureTurns: fixtureTurns,
+    guestMessages: guestMessages,
+  );
+
+  Future<void> recalculate(
+    Map<String, dynamic> snapshot,
+    Map<String, dynamic> parameters,
+  ) async {
+    final adapter = widget.state.mortgageFixture!;
+    if (busy) throw StateError('Agent is busy');
+    final request = ++generation;
+    setState(() {
+      busy = true;
+      error = null;
+    });
+    watchSnapshots(request, fixtureTurns[fixtureSnapshots.indexOf(snapshot)]);
+    adapter.restore(snapshot);
+    try {
+      final next = await adapter.recalculate(
+        messageId: snapshot['message']['id'] as String,
+        clientInteractionId: AgentMortgageFixture.identity('interaction'),
+        expectedMessageVersion: snapshot['messageVersion'] as int,
+        parameters: parameters,
+      );
+      if (!mounted || request != generation) return;
+      setState(() {
+        final index = fixtureSnapshots.indexWhere(
+          (s) => s['message']['id'] == next['message']['id'],
+        );
+        if (index >= 0) fixtureSnapshots[index] = next;
+      });
+      saveConfirmed();
+      if (adapter.remote && next['status'] != 'completed') {
+        throw MortgageTransportError('run ${next['status']}');
+      }
+    } on FixtureConflict catch (conflict) {
+      if (mounted && request == generation) {
+        setState(() {
+          final index = fixtureSnapshots.indexWhere(
+            (s) => s['message']['id'] == snapshot['message']['id'],
+          );
+          if (index >= 0) fixtureSnapshots[index] = conflict.snapshot;
+        });
+        saveConfirmed();
+      }
+      rethrow;
+    } catch (e) {
+      if (mounted && request == generation) {
+        setState(
+          () => error = e is MortgageTransportError
+              ? e.toString()
+              : 'Mortgage confirmation unavailable.',
+        );
+      }
+      rethrow;
+    } finally {
+      if (mounted && request == generation) setState(() => busy = false);
+    }
   }
 
   void focusChanged() {
@@ -55,6 +216,8 @@ class _AgentPageState extends State<AgentPage>
 
   @override
   void dispose() {
+    generation++;
+    stopTransport();
     reveal.dispose();
     inputFocus.removeListener(focusChanged);
     historySearch.removeListener(searchChanged);
@@ -67,6 +230,7 @@ class _AgentPageState extends State<AgentPage>
   }
 
   void openHistory({bool search = false}) {
+    if (widget.state.mortgageHttpEnabled) refreshHistory();
     inputFocus.unfocus();
     reveal.forward();
     if (search) historyFocus.requestFocus();
@@ -78,11 +242,19 @@ class _AgentPageState extends State<AgentPage>
   }
 
   void newConversation() {
+    stopTransport();
     setState(() {
       generation++;
       busy = false;
-      id = DateTime.now().microsecondsSinceEpoch.toString();
+      id = widget.state.mortgageHttpEnabled
+          ? AgentMortgageFixture.identity('conversation')
+          : DateTime.now().microsecondsSinceEpoch.toString();
       messages = [];
+      guestMessages = [];
+      guestReplies.clear();
+      pendingGuest = null;
+      fixtureSnapshots = [];
+      fixtureTurns = [];
       results = [];
       error = null;
       input.clear();
@@ -92,17 +264,54 @@ class _AgentPageState extends State<AgentPage>
 
   Future<void> send(String text) async {
     if (busy || text.trim().isEmpty) return;
+    if (guest) {
+      await sendGuest(text);
+      return;
+    }
     final request = ++generation;
+    final turn = messages.length;
     setState(() {
       busy = true;
       error = null;
-      messages.add(text.trim());
+      messages.add(widget.state.mortgageHttpEnabled ? text : text.trim());
       input.clear();
       results = [];
     });
-    widget.state.saveConversation(id, messages);
+    saveConfirmed();
     inputFocus.unfocus();
     try {
+      final adapter = widget.state.mortgageFixture;
+      if (adapter != null) {
+        watchSnapshots(request, turn);
+        final next = await adapter.submit(
+          id,
+          adapter.remote ? text : text.trim(),
+        );
+        if (!mounted || request != generation) return;
+        setState(() {
+          final index = fixtureSnapshots.indexWhere(
+            (s) => s['message']['id'] == next['message']['id'],
+          );
+          if (index < 0) {
+            fixtureSnapshots.add(next);
+            fixtureTurns.add(turn);
+          } else {
+            fixtureSnapshots[index] = next;
+          }
+          busy = false;
+        });
+        saveConfirmed();
+        if (adapter.remote) {
+          // Socket completions can arrive after the composer's send frame.
+          // Reveal the confirmed reply only after its final layout is installed.
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted && request == generation && scroll.hasClients) {
+              scroll.jumpTo(scroll.position.maxScrollExtent);
+            }
+          });
+        }
+        return;
+      }
       final list = await widget.state.repository.ask(text);
       if (mounted && request == generation) {
         setState(() {
@@ -129,6 +338,58 @@ class _AgentPageState extends State<AgentPage>
         }
       });
     }
+  }
+
+  Future<void> sendGuest(String text) async {
+    final question = pendingGuest?.content == text.trim()
+        ? pendingGuest!
+        : GuestAgentMessage.user(text);
+    final request = ++generation;
+    final conversation = id;
+    setState(() {
+      busy = true;
+      error = null;
+      pendingGuest = question;
+      if (!guestMessages.any((m) => m.id == question.id)) {
+        guestMessages.add(question);
+        messages.add(question.content);
+      }
+      input.clear();
+    });
+    saveConfirmed();
+    inputFocus.unfocus();
+    revealGuestTurn(request);
+    try {
+      final reply = await (widget.state.repository as ApiRepository).guestTurn(
+        conversationId: conversation,
+        question: question,
+        context: List.of(guestMessages),
+      );
+      if (!mounted || request != generation || id != conversation) return;
+      setState(() {
+        guestMessages.add(reply.message);
+        guestReplies[reply.message.id] = reply;
+        pendingGuest = null;
+        busy = false;
+      });
+      saveConfirmed();
+      revealGuestTurn(request);
+    } catch (e) {
+      if (!mounted || request != generation || id != conversation) return;
+      setState(() {
+        error = e.toString();
+        busy = false;
+      });
+      revealGuestTurn(request);
+    }
+  }
+
+  void revealGuestTurn(int request) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && request == generation && scroll.hasClients) {
+        scroll.jumpTo(scroll.position.maxScrollExtent);
+      }
+    });
   }
 
   @override
@@ -250,7 +511,7 @@ class _AgentPageState extends State<AgentPage>
           Row(
             children: [
               const Expanded(
-                child: Text(
+                child: LText(
                   'Youju',
                   style: TextStyle(
                     fontSize: 25,
@@ -260,14 +521,20 @@ class _AgentPageState extends State<AgentPage>
                 ),
               ),
               IconButton(
-                tooltip: '关闭历史',
+                tooltip: tr(context, '关闭历史'),
                 onPressed: closeHistory,
                 icon: const Icon(Icons.chevron_left_rounded),
               ),
             ],
           ),
           const SizedBox(height: 26),
-          const Text('对话历史 · 保存在此设备', style: TextStyle(fontSize: 12)),
+          LText(
+            widget.state.mortgageHttpEnabled
+                ? 'Authorized remote history'
+                : '对话历史 · 保存在此设备',
+            style: const TextStyle(fontSize: 12),
+          ),
+          if (widget.state.mortgageHttpEnabled && error != null) Text(error!),
           const SizedBox(height: 14),
           Expanded(
             child: ListView(
@@ -282,18 +549,67 @@ class _AgentPageState extends State<AgentPage>
                       Icons.chat_bubble_outline_rounded,
                       size: 19,
                     ),
-                    title: Text(
+                    title: LText(
                       c.messages.firstOrNull ?? '新对话',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 14),
                     ),
-                    onTap: () {
+                    onTap: () async {
+                      stopTransport();
+                      final request = ++generation;
+                      setState(() {
+                        busy = false;
+                        error = null;
+                      });
+                      var selected = c;
+                      if (widget.state.mortgageHttpEnabled) {
+                        try {
+                          selected = await widget.state.remoteConversation(
+                            c.id,
+                          );
+                        } catch (e) {
+                          if (mounted && request == generation) {
+                            setState(
+                              () => error = e is MortgageTransportError
+                                  ? e.toString()
+                                  : 'Remote conversation messages unavailable.',
+                            );
+                          }
+                          return;
+                        }
+                        if (!mounted || request != generation) return;
+                      }
                       setState(() {
                         generation++;
                         busy = false;
-                        id = c.id;
-                        messages = List.of(c.messages);
+                        id = selected.id;
+                        if (widget.state.mortgageHttpEnabled &&
+                            selected.fixtureSnapshots.isNotEmpty) {
+                          id =
+                              selected
+                                      .fixtureSnapshots
+                                      .last['clientConversationId']
+                                  as String? ??
+                              id;
+                        }
+                        messages = List.of(selected.messages);
+                        guestMessages = List.of(selected.guestMessages);
+                        if (guest && guestMessages.isEmpty) {
+                          guestMessages = messages
+                              .map(GuestAgentMessage.user)
+                              .toList();
+                        }
+                        guestReplies.clear();
+                        pendingGuest = null;
+                        fixtureSnapshots = selected.fixtureSnapshots
+                            .map(fixtureCopy)
+                            .toList();
+                        fixtureTurns =
+                            selected.fixtureTurns.length ==
+                                fixtureSnapshots.length
+                            ? List.of(selected.fixtureTurns)
+                            : List.generate(fixtureSnapshots.length, (i) => i);
                         results = [];
                         error = null;
                       });
@@ -304,11 +620,13 @@ class _AgentPageState extends State<AgentPage>
                 if (items.isEmpty)
                   const Padding(
                     padding: EdgeInsets.only(top: 20),
-                    child: Text('这里会留下你的找房对话', style: TextStyle(fontSize: 13)),
+                    child: LText('这里会留下你的找房对话', style: TextStyle(fontSize: 13)),
                   ),
                 const SizedBox(height: 24),
-                Text(
-                  '登录与云同步尚未接入',
+                LText(
+                  widget.state.mortgageHttpEnabled
+                      ? 'Isolated review session'
+                      : '登录与云同步尚未接入',
                   style: Theme.of(context).textTheme.bodySmall,
                 ),
               ],
@@ -322,8 +640,8 @@ class _AgentPageState extends State<AgentPage>
                   child: TextField(
                     controller: historySearch,
                     focusNode: historyFocus,
-                    decoration: const InputDecoration(
-                      hintText: '搜索历史',
+                    decoration: InputDecoration(
+                      hintText: tr(context, '搜索历史'),
                       prefixIcon: Icon(Icons.search, size: 19),
                       filled: false,
                       border: InputBorder.none,
@@ -333,7 +651,7 @@ class _AgentPageState extends State<AgentPage>
               ),
               const SizedBox(width: 8),
               IconButton.filledTonal(
-                tooltip: '新对话',
+                tooltip: tr(context, '新对话'),
                 onPressed: newConversation,
                 icon: const Icon(Icons.edit_outlined),
               ),
@@ -358,7 +676,7 @@ class _AgentPageState extends State<AgentPage>
               GlassPanel(
                 radius: 26,
                 child: IconButton(
-                  tooltip: '对话历史',
+                  tooltip: tr(context, '对话历史'),
                   onPressed: () => openHistory(),
                   icon: const Icon(Icons.menu_rounded, size: 23),
                 ),
@@ -370,15 +688,29 @@ class _AgentPageState extends State<AgentPage>
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     IconButton(
-                      tooltip: '搜索历史',
+                      tooltip: tr(context, '搜索历史'),
                       onPressed: () => openHistory(search: true),
                       icon: const Icon(Icons.search_rounded, size: 22),
                     ),
                     IconButton(
-                      tooltip: '新对话',
+                      tooltip: tr(context, '新对话'),
                       onPressed: newConversation,
                       icon: const Icon(Icons.edit_outlined, size: 21),
                     ),
+                    if (kDebugMode)
+                      IconButton(
+                        tooltip: 'Generative UI · DEVELOPMENT MOCK',
+                        icon: const Icon(Icons.widgets_outlined),
+                        onPressed: () {
+                          generation++;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute<void>(
+                              builder: (_) => const GenerativeUiDemoPage(),
+                            ),
+                          );
+                        },
+                      ),
                     AppearanceMenu(
                       mode: widget.state.theme,
                       onChanged: widget.state.setTheme,
@@ -390,6 +722,15 @@ class _AgentPageState extends State<AgentPage>
           ),
         ),
         if (widget.state.mock) const DevelopmentLabel(),
+        if (widget.state.mortgageFixtureEnabled &&
+            !widget.state.mortgageHttpEnabled)
+          const Text(
+            'LOCAL TEST \u00b7 synthetic mortgage-review-3 \u00b7 no real account',
+          ),
+        if (widget.state.mortgageHttpEnabled &&
+            error != null &&
+            messages.isEmpty)
+          Text(error!),
         Expanded(
           child: messages.isEmpty
               ? LayoutBuilder(
@@ -402,14 +743,13 @@ class _AgentPageState extends State<AgentPage>
                         children: [
                           Padding(
                             padding: const EdgeInsets.fromLTRB(24, 20, 24, 28),
-                            child: Text(
+                            child: LText(
                               '关于家的每一个问题。',
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w500,
-                                color: Theme.of(
-                                  context,
-                                ).colorScheme.onSurface.withValues(alpha: .68),
+                                color: Theme.of(context).colorScheme.onSurface
+                                    .withValues(alpha: .68),
                               ),
                             ),
                           ),
@@ -424,8 +764,53 @@ class _AgentPageState extends State<AgentPage>
                   controller: scroll,
                   padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
                   children: [
-                    ...messages.map(
-                      (m) => Align(
+                    if (guest)
+                      for (final message in guestMessages)
+                        GuestAgentBubble(
+                          key: ValueKey(
+                            'agent-guest-${message.role}:${message.id}',
+                          ),
+                          message: message,
+                          reply: guestReplies[message.id],
+                          state: widget.state,
+                          onOpen: (p, list) {
+                            generation++;
+                            busy = false;
+                            widget.onOpen(p, list);
+                          },
+                          onMap: (selection) {
+                            generation++;
+                            busy = false;
+                            if (widget.onMapQuery != null) {
+                              widget.onMapQuery!(Query(selection: selection));
+                            } else {
+                              // Route/MediaQuery rebuilds must not replace the
+                              // selection query and cancel a camera request.
+                              final query = Query(selection: selection);
+                              Navigator.of(context).push(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => Scaffold(
+                                    body: PropertyMap(
+                                      properties: const [],
+                                      query: query,
+                                      config: const AppConfig(),
+                                      state: widget.state,
+                                      schools: false,
+                                      onOpen: (p) => widget.onOpen(p, [p]),
+                                      onSchoolProperties: (_) {},
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                          },
+                        ),
+                    for (
+                      var turn = 0;
+                      !guest && turn < messages.length;
+                      turn++
+                    ) ...[
+                      Align(
                         alignment: Alignment.centerRight,
                         child: Padding(
                           padding: const EdgeInsets.only(left: 32, bottom: 20),
@@ -435,15 +820,35 @@ class _AgentPageState extends State<AgentPage>
                               horizontal: 16,
                               vertical: 12,
                             ),
-                            child: Text(m),
+                            child: Text(messages[turn]),
                           ),
                         ),
                       ),
-                    ),
-                    if (widget.state.mock)
+                      for (
+                        var index = 0;
+                        index < fixtureSnapshots.length;
+                        index++
+                      )
+                        if (fixtureProtocol != null &&
+                            fixtureTurns[index] == turn)
+                          AgentFixtureMessage(
+                            key: ValueKey<String>(
+                              'agent-fixture-assistant:${fixtureSnapshots[index]['message']['id']}',
+                            ),
+                            snapshot: fixtureSnapshots[index],
+                            protocol: fixtureProtocol!,
+                            state: widget.state,
+                            onSubmit: (parameters) => recalculate(
+                              fixtureSnapshots[index],
+                              parameters,
+                            ),
+                          ),
+                    ],
+                    if (widget.state.mock &&
+                        !widget.state.mortgageFixtureEnabled)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 18),
-                        child: Text(
+                        child: LText(
                           '开发样例回复 · 未执行 AI 推理；以下为固定样例，不代表真实搜索结果。',
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
@@ -454,7 +859,14 @@ class _AgentPageState extends State<AgentPage>
                         child: Center(child: CircularProgressIndicator()),
                       ),
                     if (error != null)
-                      StateMessage(title: 'Agent 暂不可用', detail: error!),
+                      StateMessage(
+                        title: 'Agent 暂不可用',
+                        detail: error!,
+                        retry: busy
+                            ? null
+                            : () =>
+                                  send(pendingGuest?.content ?? messages.last),
+                      ),
                     if (results.isNotEmpty) ...[
                       PropertyTable(
                         properties: results.take(2).toList(),
@@ -467,11 +879,11 @@ class _AgentPageState extends State<AgentPage>
                         children: [
                           OutlinedButton(
                             onPressed: () => showAll(),
-                            child: Text('查看全部 (${results.length})'),
+                            child: LText('查看全部 (${results.length})'),
                           ),
                           TextButton(
                             onPressed: () => widget.onMap(results),
-                            child: const Text('查看地图'),
+                            child: const LText('查看地图'),
                           ),
                         ],
                       ),
@@ -519,17 +931,17 @@ class _AgentPageState extends State<AgentPage>
               size: 21,
               color: Theme.of(context).colorScheme.onSurfaceVariant,
             ),
-            title: Text(
+            title: LText(
               item.$1,
               style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w400),
             ),
-            onTap: busy ? null : () => send(item.$1),
+            onTap: busy ? null : () => send(tr(context, item.$1)),
           ),
         ListTile(
           dense: true,
           contentPadding: const EdgeInsets.symmetric(horizontal: 8),
           leading: const Icon(Icons.grid_view_rounded, size: 21),
-          title: Text(
+          title: LText(
             allSuggestions ? '收起找房灵感' : '查看全部找房灵感',
             style: const TextStyle(fontSize: 15),
           ),
@@ -554,6 +966,7 @@ class _AgentPageState extends State<AgentPage>
         children: [
           TextField(
             key: const Key('agent-input'),
+            enabled: !busy,
             controller: input,
             focusNode: inputFocus,
             minLines: inputFocus.hasFocus ? 2 : 1,
@@ -561,8 +974,8 @@ class _AgentPageState extends State<AgentPage>
             textInputAction: TextInputAction.newline,
             keyboardType: TextInputType.multiline,
             style: const TextStyle(fontSize: 16, height: 1.5),
-            decoration: const InputDecoration(
-              hintText: '询问 Youju',
+            decoration: InputDecoration(
+              hintText: tr(context, '询问 Youju'),
               filled: false,
               contentPadding: EdgeInsets.fromLTRB(4, 5, 4, 8),
               border: InputBorder.none,
@@ -573,20 +986,21 @@ class _AgentPageState extends State<AgentPage>
           Row(
             children: [
               IconButton(
-                tooltip: '添加附件',
+                tooltip: tr(context, '添加附件'),
                 onPressed: () => notice(context, '附件上传尚未接入'),
                 icon: const Icon(Icons.add_rounded, size: 25),
               ),
               const Spacer(),
-              Text('对话', style: Theme.of(context).textTheme.bodySmall),
+              LText('对话', style: Theme.of(context).textTheme.bodySmall),
               const SizedBox(width: 10),
               IconButton.filledTonal(
-                tooltip: '发送',
-                onPressed: busy ? null : () => send(input.text),
+                tooltip: tr(context, '发送'),
+                onPressed: busy || input.text.trim().isEmpty
+                    ? null
+                    : () => send(input.text),
                 style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(
-                    context,
-                  ).colorScheme.onSurface.withValues(alpha: .13),
+                  backgroundColor: Theme.of(context).colorScheme.onSurface
+                      .withValues(alpha: .13),
                 ),
                 icon: const Icon(Icons.arrow_upward_rounded, size: 22),
               ),
@@ -607,7 +1021,7 @@ class _AgentPageState extends State<AgentPage>
         children: [
           const Padding(
             padding: EdgeInsets.only(bottom: 16),
-            child: Text('全部推荐房源', style: TextStyle(fontSize: 20)),
+            child: LText('全部推荐房源', style: TextStyle(fontSize: 20)),
           ),
           PropertyTable(
             properties: results,

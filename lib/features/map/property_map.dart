@@ -1,12 +1,20 @@
+import '../../core/app_language.dart';
+
 import 'dart:math' as math;
 import 'dart:ui' as ui;
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
+
 import '../../core/catalog.dart';
 import '../../data/app_state.dart';
 import '../../data/models.dart';
-import '../../ui.dart';
+import '../../data/repository.dart';
+import '../../data/map_viewport.dart';
+import 'map_viewport_controller.dart';
+import '../../ui.dart' show StateMessage;
+import 'map_property_cards.dart';
 
 // Clustering is a presentation concern, never a replacement for API spatial queries.
 class MapPoint<T> {
@@ -52,10 +60,10 @@ class PropertyMap extends StatefulWidget {
   final ValueChanged<Property> onOpen;
   final ValueChanged<School> onSchoolProperties;
   @override
-  State<PropertyMap> createState() => _PropertyMapState();
+  PropertyMapState createState() => PropertyMapState();
 }
 
-class _PropertyMapState extends State<PropertyMap> {
+class PropertyMapState extends State<PropertyMap> {
   GoogleMapController? controller;
   List<School> schools = [];
   Set<Marker> markers = {};
@@ -65,6 +73,10 @@ class _PropertyMapState extends State<PropertyMap> {
   bool schoolLoading = false;
   double zoom = 11;
   int generation = 0;
+  int cameraGeneration = 0;
+  MapViewportController? viewport;
+  List<Property> get publicPoints =>
+      viewport!.items.map((i) => i.listing).whereType<Property>().toList();
   static const enabled = bool.fromEnvironment('GOOGLE_MAPS_ENABLED');
   static const maxZoom = 21.0;
   bool get native =>
@@ -74,8 +86,52 @@ class _PropertyMapState extends State<PropertyMap> {
   @override
   void initState() {
     super.initState();
-    loadSchools();
+    final repository = widget.state.repository;
+    if (repository is ApiRepository) {
+      viewport = MapViewportController(repository)
+        ..addListener(viewportChanged);
+    }
+    if (widget.schools) loadSchools();
     rebuildMarkers();
+  }
+
+  void viewportChanged() {
+    if (!mounted) return;
+    setState(() => selected = viewport!.selected);
+    rebuildMarkers();
+  }
+
+  /// Camera adapters supply geometry only; selection always comes from the widget.
+  void updateViewport(MapViewport bounds) {
+    if (!mounted || widget.schools) return;
+    viewport?.update(widget.query, bounds);
+  }
+
+  Future<void> readViewport() async {
+    if (viewport == null || widget.schools || controller == null) {
+      rebuildMarkers();
+      return;
+    }
+    final request = ++cameraGeneration;
+    final c = controller!;
+    try {
+      final bounds = await c.getVisibleRegion();
+      final currentZoom = await c.getZoomLevel();
+      if (!mounted || request != cameraGeneration || widget.schools) return;
+      updateViewport(
+        MapViewport(
+          bounds.southwest.latitude,
+          bounds.southwest.longitude,
+          bounds.northeast.latitude,
+          bounds.northeast.longitude,
+          currentZoom,
+        ),
+      );
+    } catch (e) {
+      if (mounted && request == cameraGeneration) {
+        viewport!.fail(e);
+      }
+    }
   }
 
   Future<void> loadSchools() async {
@@ -105,12 +161,20 @@ class _PropertyMapState extends State<PropertyMap> {
   @override
   void didUpdateWidget(covariant PropertyMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!widget.properties.any((p) => p.id == selected?.id)) {
+    if (oldWidget.query != widget.query ||
+        oldWidget.schools != widget.schools) {
+      cameraGeneration++;
+      viewport?.setQuery(widget.query);
+      readViewport();
+    }
+    if (viewport == null &&
+        !widget.properties.any((p) => p.id == selected?.id)) {
       selected = null;
     }
     if (oldWidget.schools != widget.schools) {
       selected = null;
       boundary = null;
+      if (widget.schools) loadSchools();
     }
     if (oldWidget.properties != widget.properties ||
         oldWidget.schools != widget.schools) {
@@ -121,6 +185,9 @@ class _PropertyMapState extends State<PropertyMap> {
   @override
   void dispose() {
     generation++;
+    cameraGeneration++;
+    viewport?.removeListener(viewportChanged);
+    viewport?.dispose();
     controller?.dispose();
     super.dispose();
   }
@@ -183,7 +250,8 @@ class _PropertyMapState extends State<PropertyMap> {
               if (single) {
                 setState(() => boundary = group.first.value);
                 schoolCards(group.map((e) => e.value).toList());
-              } else if (group.length > widget.config.schoolThreshold &&
+              } else if (widget.config.schoolThreshold != null &&
+                  group.length > widget.config.schoolThreshold! &&
                   zoom < maxZoom) {
                 zoomIn(center(group));
               } else {
@@ -193,9 +261,34 @@ class _PropertyMapState extends State<PropertyMap> {
           ),
         );
       }
+    } else if (viewport != null) {
+      for (final item in viewport!.items) {
+        final p = item.listing;
+        next.add(
+          Marker(
+            markerId: MarkerId(
+              '${item.isCluster ? 'cluster' : 'property'}-${item.id}',
+            ),
+            position: LatLng(item.latitude, item.longitude),
+            icon: await icon(
+              p?.formattedPrice ?? '${item.count}',
+              active: p != null && selected?.id == p.id,
+            ),
+            onTap: () {
+              if (p != null) {
+                viewport!.select(p.id);
+              } else {
+                viewport!.expand(item.id);
+                clusterList();
+              }
+            },
+          ),
+        );
+      }
     } else {
       for (final group in clusterPoints(
         widget.properties
+            .where((p) => !p.locked && p.hasLocation)
             .map((p) => MapPoint(p.id, p.latitude, p.longitude, p))
             .toList(),
         zoom,
@@ -243,43 +336,86 @@ class _PropertyMapState extends State<PropertyMap> {
   }
 
   void propertyList(List<Property> list) {
-    final sorted = [...list]
-      ..sort(
+    final sorted = [...list];
+    if (viewport == null) {
+      sorted.sort(
         (a, b) => a.locked
             ? 1
             : b.locked
             ? -1
             : a.price.compareTo(b.price),
       );
+    }
     showModalBottomSheet<void>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      builder: (_) => DraggableScrollableSheet(
-        expand: false,
-        initialChildSize: .5,
-        minChildSize: .25,
-        maxChildSize: .9,
-        builder: (_, scroll) => ListView(
-          controller: scroll,
-          children: [
-            ListTile(
-              title: Text('${sorted.length} 套房源'),
-              subtitle: const Text('向上拖动浏览 · 价格低到高'),
-            ),
-            ...sorted.map(
-              (p) => ListTile(
-                leading: const Icon(Icons.home_outlined),
-                title: Text(p.locked ? '受限房源' : p.formattedPrice),
-                subtitle: Text(p.locked ? '登录后查看' : p.address),
-                trailing: FavoriteButton(property: p, state: widget.state),
-                onTap: () {
-                  Navigator.pop(context);
-                  widget.onOpen(p);
-                },
+      builder: (sheetContext) => MapPropertyResults(
+        properties: sorted,
+        state: widget.state,
+        onOpen: (property) {
+          Navigator.pop(sheetContext);
+          widget.onOpen(property);
+        },
+      ),
+    );
+  }
+
+  void clusterList() {
+    final model = viewport!;
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      useSafeArea: true,
+      builder: (sheetContext) => AnimatedBuilder(
+        animation: model,
+        builder: (_, _) => SizedBox(
+          height: MediaQuery.sizeOf(sheetContext).height * .7,
+          child: Column(
+            children: [
+              Expanded(
+                child: MapPropertyResults(
+                  properties: model.members,
+                  state: widget.state,
+                  onOpen: (p) {
+                    Navigator.pop(sheetContext);
+                    widget.onOpen(p);
+                  },
+                ),
               ),
-            ),
-          ],
+              if (model.clusterLoading || model.loading)
+                const LinearProgressIndicator(),
+              if (model.error != null)
+                StateMessage(
+                  title: 'Unable to refresh map listings',
+                  detail: model.error.toString(),
+                  retry: model.refresh,
+                ),
+              if (model.clusterError != null)
+                StateMessage(
+                  title: 'Unable to load cluster',
+                  detail: model.clusterError.toString(),
+                  retry: model.loadMore,
+                ),
+              if (!model.clusterLoading &&
+                  !model.loading &&
+                  model.error == null &&
+                  model.clusterError == null &&
+                  model.members.isEmpty)
+                Text(
+                  model.clusterId == null
+                      ? 'Viewport changed. Select a current map cluster.'
+                      : 'No public listings',
+                ),
+              if (model.hasMore &&
+                  !model.clusterLoading &&
+                  model.clusterError == null)
+                TextButton(
+                  onPressed: model.loadMore,
+                  child: const Text('Load more'),
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -294,7 +430,7 @@ class _PropertyMapState extends State<PropertyMap> {
       builder: (_, scroll) => ListView(
         controller: scroll,
         children: [
-          const ListTile(title: Text('学校')),
+          const ListTile(title: LText('学校')),
           ...list.map(
             (s) => Padding(
               padding: const EdgeInsets.all(16),
@@ -304,8 +440,8 @@ class _PropertyMapState extends State<PropertyMap> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(s.name, style: const TextStyle(fontSize: 20)),
-                      Text('排名 #${s.rank} · 成绩 ${s.score}'),
+                      LText(s.name, style: const TextStyle(fontSize: 20)),
+                      LText('排名 #${s.rank} · 成绩 ${s.score}'),
                       Wrap(
                         spacing: 10,
                         children: [
@@ -320,14 +456,14 @@ class _PropertyMapState extends State<PropertyMap> {
                                 ),
                               );
                             },
-                            child: const Text('显示边界'),
+                            child: const LText('显示边界'),
                           ),
                           TextButton(
                             onPressed: () {
                               Navigator.pop(sheetContext);
                               widget.onSchoolProperties(s);
                             },
-                            child: const Text('学区房源'),
+                            child: const LText('学区房源'),
                           ),
                         ],
                       ),
@@ -371,11 +507,16 @@ class _PropertyMapState extends State<PropertyMap> {
                   },
             onMapCreated: (c) {
               controller = c;
+              readViewport();
+            },
+            onCameraMoveStarted: () {
+              cameraGeneration++;
+              viewport?.invalidate();
             },
             onCameraMove: (p) {
               zoom = p.zoom;
             },
-            onCameraIdle: rebuildMarkers,
+            onCameraIdle: readViewport,
             myLocationButtonEnabled: false,
             zoomControlsEnabled: false,
           ),
@@ -386,8 +527,7 @@ class _PropertyMapState extends State<PropertyMap> {
             color: Theme.of(context).colorScheme.surfaceContainerLow,
             child: StateMessage(
               title: 'Google Maps 尚未启用',
-              detail:
-                  '请配置 Android/iOS Maps SDK Key，再启用 GOOGLE_MAPS_ENABLED。\n当前没有展示伪造的地图。',
+              detail: '请配置 Android/iOS Maps SDK Key，再启用 GOOGLE_MAPS_ENABLED。\n当前没有展示伪造的地图。',
             ),
           ),
         ),
@@ -399,16 +539,20 @@ class _PropertyMapState extends State<PropertyMap> {
           spacing: 8,
           children: [
             ActionChip(
-              label: Text(
-                widget.schools ? '学校列表' : '房源列表 (${widget.properties.length})',
+              label: LText(
+                widget.schools
+                    ? '学校列表'
+                    : '房源列表 (${viewport == null ? widget.properties.length : publicPoints.length})',
               ),
               onPressed: () => widget.schools
                   ? schoolCards(schools)
-                  : propertyList(widget.properties),
+                  : propertyList(
+                      viewport == null ? widget.properties : publicPoints,
+                    ),
             ),
             if (boundary != null)
               ActionChip(
-                label: const Text('清除边界'),
+                label: const LText('清除边界'),
                 onPressed: () => setState(() => boundary = null),
               ),
           ],
@@ -416,6 +560,21 @@ class _PropertyMapState extends State<PropertyMap> {
       ),
       if (widget.schools && schoolLoading)
         const Center(child: CircularProgressIndicator()),
+      if (!widget.schools && enabled && native && viewport != null) ...[
+        if (viewport!.loading) const Center(child: CircularProgressIndicator()),
+        if (viewport!.error != null)
+          Center(
+            child: StateMessage(
+              title: 'Unable to load map listings',
+              detail: viewport!.error.toString(),
+              retry: readViewport,
+            ),
+          ),
+        if (!viewport!.loading &&
+            viewport!.error == null &&
+            viewport!.items.isEmpty)
+          const Center(child: Text('No public listings in this viewport')),
+      ],
       if (widget.schools && schoolError != null)
         Positioned(
           bottom: 20,
@@ -434,16 +593,10 @@ class _PropertyMapState extends State<PropertyMap> {
           bottom: 16,
           left: 16,
           right: 16,
-          child: Card(
-            child: ListTile(
-              title: Text(selected!.locked ? '受限房源' : selected!.formattedPrice),
-              subtitle: Text(selected!.locked ? '登录后查看' : selected!.address),
-              trailing: FavoriteButton(
-                property: selected!,
-                state: widget.state,
-              ),
-              onTap: () => widget.onOpen(selected!),
-            ),
+          child: MapSelectedPropertyCard(
+            property: selected!,
+            state: widget.state,
+            onOpen: () => widget.onOpen(selected!),
           ),
         ),
     ],

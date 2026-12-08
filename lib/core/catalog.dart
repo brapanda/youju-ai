@@ -2,6 +2,18 @@ import 'package:flutter/foundation.dart';
 
 enum ListingKind { sale, rent }
 
+String displayCurrencyPrice(String value) => value
+    .replaceFirst(RegExp(r'^CAD\s+'), r'$')
+    .replaceFirstMapped(
+      RegExp(r'(\d+)(\.\d+)?'),
+      (m) =>
+          m[1]!.replaceAllMapped(
+            RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
+            (digit) => '${digit[1]},',
+          ) +
+          (m[2] ?? ''),
+    );
+
 @immutable
 class Property {
   const Property({
@@ -22,15 +34,65 @@ class Property {
     this.status = 'Active',
     this.category = 'Freehold',
     this.locked = false,
+    this.hasLocation = true,
+    this.apiPrice,
+    this.apiFacts,
+    this.description = '',
+    this.photos = const [],
+    this.detailFacts = const {},
+    this.sourceName,
+    this.descriptionText = const {},
+    this.typeText = const {},
+    this.metadata = const {},
+    this.ampProperty = const {},
+    this.rooms = const [],
+    this.includedUtilities = const [],
+    this.communityBoundary = const [],
   });
   final int parking;
   final String status, category;
   final bool locked;
+  final bool hasLocation;
+  final String? apiPrice, apiFacts;
+  final String description;
+  final List<String> photos;
+  final Map<String, String> detailFacts;
+  final String? sourceName;
+  final Map<String, String?> descriptionText, typeText;
+  final Map<String, String> metadata;
+  // Public detail only, filtered against the shared contract in the repository.
+  final Map<String, dynamic> ampProperty;
+  final List<Map<String, dynamic>> rooms;
+  // UI values awaiting a confirmed backend field/boundary contract.
+  final List<String> includedUtilities;
+  final List<(double, double)> communityBoundary;
+  String get statusLabel => switch (status) {
+    'Active' => kind == ListingKind.sale ? '在售' : '在租',
+    'Sold' => kind == ListingKind.sale ? '已售' : '已租',
+    'Delisted' => '退市',
+    _ => status,
+  };
+  String? get listingReference {
+    if (locked) return null;
+    final value = ampProperty['ListingId'];
+    return value is String &&
+            !{
+              '',
+              'null',
+              'not provided',
+              'undefined',
+            }.contains(value.trim().toLowerCase())
+        ? value.trim()
+        : null;
+  }
+
+  String get facts => apiFacts ?? '$beds 卧 · $baths 卫 · $parking 车位';
   final String id, address, area, type, image, tag;
   final int price, beds, baths, sqft;
   final ListingKind kind;
   final double longitude, latitude;
   String get formattedPrice {
+    if (apiPrice != null) return displayCurrencyPrice(apiPrice!);
     final s = price.toString().replaceAllMapped(
       RegExp(r'(\d)(?=(\d{3})+(?!\d))'),
       (m) => '${m[1]},',

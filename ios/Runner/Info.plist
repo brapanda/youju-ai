@@ -4,6 +4,8 @@
 <dict>
     <key>NSLocationWhenInUseUsageDescription</key>
     <string>允许悠居展示附近 5km 的房源。拒绝后仍可使用 Toronto 或手动选择区域。</string>
+    <key>YoujuMapsAPIKey</key>
+    <string>$(YOUJU_MAPS_IOS_KEY)</string>
     <key>GoogleMapsAPIKey</key>
     <string>$(GOOGLE_MAPS_API_KEY)</string>
 	<key>CADisableMinimumFrameDurationOnPhone</key>
@@ -51,7 +53,9 @@
 			</array>
 		</dict>
 	</dict>
-	<key>UIApplicationSupportsIndirectInputEvents</key>
+	<key>LSApplicationQueriesSchemes</key>
+    <array><string>maps</string><string>comgooglemaps</string></array>
+    <key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
 	<key>UILaunchStoryboardName</key>
 	<string>LaunchScreen</string>

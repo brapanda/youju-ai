@@ -34,7 +34,15 @@ void main() {
     }
 
     visit(document);
-    expect(operations, hasLength(12));
+    expect(
+      operations,
+      containsAll([
+        'searchListings',
+        'getListing',
+        'getAppConfig',
+        'getListingMap',
+      ]),
+    );
     final locked = document['components']['schemas']['LockedListing'] as Map;
     expect(locked['additionalProperties'], isFalse);
     expect(

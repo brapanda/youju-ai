@@ -1,0 +1,10 @@
+{
+  "capturedAt": "2026-12-02T21:11:35.6447137-05:00",
+  "method": "GET",
+  "url": "http://10.0.0.82:5011/v1/listings/71bbf920-8834-483b-8e82-28978657820a",
+  "headers": {
+    "Accept": "application/json"
+  },
+  "body": null,
+  "status": 200
+}

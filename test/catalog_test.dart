@@ -47,6 +47,11 @@ void main() {
     test('formats sale prices and monthly rents distinctly', () {
       expect(demoProperties[0].formattedPrice, r'$799,000');
       expect(demoProperties[3].formattedPrice, r'$2,800 / 月');
+      expect(
+        displayCurrencyPrice('CAD 1234567.123456 / week'),
+        r'$1,234,567.123456 / week',
+      );
+      expect(displayCurrencyPrice('USD 42.50 / week'), 'USD 42.50 / week');
     });
   });
 }

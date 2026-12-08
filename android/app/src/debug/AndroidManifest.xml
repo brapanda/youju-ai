@@ -4,4 +4,6 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <!-- LAN integration only. Release retains HTTPS-only networking. -->
+    <application android:usesCleartextTraffic="true" />
 </manifest>

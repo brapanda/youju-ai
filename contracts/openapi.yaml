@@ -3,7 +3,7 @@
 openapi: "3.1.0"
 info:
   title: "Youju AI — Shared v1 API Contract"
-  version: "1.0.0-draft"
+  version: "1.5.0-draft"
   description: |-
     本文件是 Youju AI 前后端共同使用的唯一 API 契约。当前为 v1 评审稿，不代表后端已经实现或上线。
     端点、字段名称、HTTP 方法、游标分页和错误封装是本次提出的协议设计；已确认产品范围与待确认事项分开标注。
@@ -2928,6 +2928,18 @@ components:
       type: "object"
       additionalProperties: false
       properties:
+        listingId: {type: [string, "null"], description: "AMP ListingId（MLS 编号），详情路径仍使用 id。"}
+        garage: {type: [string, "null"], description: "AMP GarageType，车库类型；车库数量见 garageSpaces。"}
+        parkingTotal: {type: [number, "null"], description: "AMP ParkingTotal，不用 ParkingSpaces 或车库数量推算。"}
+        officeName: {type: [string, "null"], description: "AMP ListOfficeName，挂牌办公室名称。"}
+        closePrice: {type: [number, "null"], description: "AMP ClosePrice，本次出售或出租的成交价，不以挂牌价代填。"}
+        closeDate: {type: [string, "null"], format: date, description: "AMP CloseDate，成交日期。"}
+        listingDate: {type: [string, "null"], format: date, description: "AMP ListingContractDate，挂牌日期。"}
+        city: {type: [string, "null"], description: "AMP City。"}
+        postalCode: {type: [string, "null"], description: "AMP PostalCode。"}
+        cityRegion: {type: [string, "null"], description: "AMP CityRegion，地区原文，不是社区 ID。"}
+        bedroomsAboveGrade: {type: [integer, "null"], minimum: 0, description: "AMP BedroomsAboveGrade，地上卧室数；未知为 null。"}
+        bedroomsBelowGrade: {type: [integer, "null"], minimum: 0, description: "AMP BedroomsBelowGrade，地下卧室数；未知为 null。"}
         id:
           $ref: "#/components/schemas/OpaqueId"
         access:
@@ -3043,10 +3055,137 @@ components:
         - "location"
         - "source"
       description: "卡片/地图允许公开的字段。缺失明确用 null/空数组，不编造；public 只表示本次响应有权公开。来源字段与口径仍待确认。"
+    AmpPropertyDetail:
+      type: object
+      additionalProperties: false
+      x-amp-resource: Property
+      description: "仅公开数据库已有的允许字段；缺键、null、空白、空数组和未授权值省略。保留 0 和 false。"
+      properties:
+        AssociationFeeIncludes: &ampList {type: [array, "null"], items: {type: string}}
+        ApproximateAge: &ampText {type: [string, "null"]}
+        ArchitecturalStyle: &ampLookup {anyOf: [{type: string}, {type: array, items: {type: string}}, {type: "null"}]}
+        AssociationFee: &ampNumber {type: [number, "null"]}
+        AssociationAmenities: *ampList
+        Basement: *ampLookup
+        BuildingName: *ampText
+        City: *ampText
+        CityRegion: *ampText
+        CloseDate: &ampDate {type: [string, "null"], format: date}
+        ClosePrice: *ampNumber
+        ConstructionMaterials: *ampLookup
+        Cooling: *ampLookup
+        CrossStreet: *ampText
+        DaysOnMarket: &ampInt {type: [integer, "null"]}
+        Directions: *ampText
+        GarageType: *ampText
+        ParkingFeatures: *ampLookup
+        ParkingType1: *ampLookup
+        ParkingType2: *ampLookup
+        VirtualTourFlagYN: {type: [boolean, "null"]}
+        VirtualTourURLBranded: &tourLink {type: [string, "null"], pattern: "^https?://", description: "来源提供的完整 HTTP(S) 虚拟看房链接。"}
+        VirtualTourURLBranded2: *tourLink
+        VirtualTourURLUnbranded: *tourLink
+        VirtualTourURLUnbranded2: *tourLink
+        HeatSourceMulti: *ampLookup
+        HeatTypeMulti: *ampLookup
+        Inclusions: *ampText
+        KitchensAboveGrade: *ampInt
+        LegalApartmentNumber: *ampText
+        LegalStories: *ampText
+        ListingContractDate: *ampDate
+        ListingId: *ampText
+        ListOfficeName: *ampText
+        LivingAreaRange: *ampText
+        Locker: *ampText
+        ParkingSpaces: *ampInt
+        ParkingTotal: *ampNumber
+        PetsAllowed: *ampLookup
+        PostalCode: *ampText
+        PropertyFeatures: *ampLookup
+        PropertyManagementCompany: *ampText
+        PropertySubType: *ampText
+        PublicRemarks: *ampText
+        SecurityFeatures: *ampLookup
+        SquareFootSource: *ampText
+        TaxAnnualAmount: *ampNumber
+        TaxYear: *ampInt
+        View: *ampLookup
+        BathroomsTotalInteger: *ampInt
+        BedroomsAboveGrade: *ampInt
+        BedroomsBelowGrade: *ampInt
+        BedroomsTotal: *ampInt
+        GarageParkingSpaces: *ampText
+        Sewer: *ampLookup
+        Shoreline: *ampLookup
+        ShorelineAllowance: *ampLookup
+        ShorelineExposureMulti: *ampLookup
+        Topography: *ampLookup
+        WaterFrontage: *ampNumber
+        WaterfrontFeatures: *ampLookup
+        WaterView: *ampLookup
+        Zoning: *ampText
+        ExteriorFeatures: *ampLookup
+        FoundationDetails: *ampLookup
+        InteriorFeatures: *ampLookup
+        LotDepth: *ampNumber
+        LotShape: *ampLookup
+        LotSizeArea: *ampNumber
+        LotWidth: *ampNumber
+        OccupantType: *ampLookup
+        PossessionType: *ampLookup
+        PossessionDate: *ampDate
+        PossessionDetails: *ampText
+        LinkYN: {type: [boolean, "null"]}
+        RoomsTotal: *ampInt
+        Roof: *ampLookup
+        RetailArea: *ampNumber
+        BalconyType: *ampLookup
+        RentIncludes: *ampLookup
+        AccessToProperty: *ampLookup
+        LotIrregularities: *ampText
+        LotSizeDimensions: *ampText
+        LotSizeRangeAcres: *ampLookup
+        LotSizeUnits: *ampLookup
+    AmpRoomDetail:
+      type: object
+      additionalProperties: false
+      x-amp-resource: PropertyRooms
+      description: "同一套房源的有效房间。字段名与 PropertyRooms 相同。尺寸、来源和单位独立，不推算。"
+      properties:
+        RoomKey: {type: string}
+        Order: *ampInt
+        RoomType: *ampText
+        RoomStatus: *ampText
+        RoomLevel: *ampText
+        RoomDimensions: *ampText
+        RoomDescription: *ampText
+        RoomLength: *ampNumber
+        RoomWidth: *ampNumber
+        RoomHeight: *ampNumber
+        RoomLengthWidthUnits: *ampText
+        RoomLengthWidthSource: *ampText
+        RoomArea: *ampNumber
+        RoomAreaUnits: *ampText
+        RoomAreaSource: *ampText
+        RoomFeatures: *ampLookup
+        RoomFeature1: *ampLookup
+        RoomFeature2: *ampLookup
+        RoomFeature3: *ampLookup
+        RoomLengthCm: *ampInt
+        RoomLengthIn: *ampInt
+        RoomWidthCm: *ampInt
+        RoomWidthIn: *ampInt
+        RoomHeightCm: *ampInt
+        RoomHeightIn: *ampInt
+      required: [RoomKey]
     PublicListingDetail:
       type: "object"
       additionalProperties: false
       properties:
+        listingId: {type: [string, "null"]}
+        garage: {type: [string, "null"]}
+        parkingTotal: {type: [number, "null"]}
+        officeName: {type: [string, "null"]}
         id:
           $ref: "#/components/schemas/OpaqueId"
         access:
@@ -3149,6 +3288,14 @@ components:
               $ref: "#/components/schemas/LocalizedText"
             -
               type: "null"
+        ampProperty:
+          anyOf:
+            - {$ref: "#/components/schemas/AmpPropertyDetail"}
+            - {type: "null"}
+        rooms:
+          type: array
+          items: {$ref: "#/components/schemas/AmpRoomDetail"}
+          description: "仅已同步可展示房间，按 Order、RoomKey 排序；没有可返回的房间时为 []。"
       required:
         - "id"
         - "access"
@@ -3168,7 +3315,7 @@ components:
         - "location"
         - "source"
         - "description"
-      description: "v1 详情仅包含已明确的房源字段及描述；面积单位、经纪信息、历史成交、MLS 专有字段等待确认，不自行补入。"
+      description: "保留原详情字段；ampProperty 和 rooms 仅出现在公开详情，不扩展卡片或锁定模型。close price 是本房源的成交价，不是交易历史。"
     LockedListing:
       type: "object"
       additionalProperties: false

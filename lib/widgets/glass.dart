@@ -1,3 +1,4 @@
+import '../core/app_language.dart';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 
@@ -77,7 +78,7 @@ class DevelopmentLabel extends StatelessWidget {
         ),
         const SizedBox(width: 6),
         Expanded(
-          child: Text(
+          child: LText(
             'DEVELOPMENT MOCK · 合成样例，非真实房源',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -103,14 +104,14 @@ class AppearanceMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) => PopupMenuButton<ThemeMode>(
     key: const Key('theme-toggle'),
-    tooltip: '外观',
+    tooltip: tr(context, '外观'),
     icon: const Icon(Icons.contrast_rounded, size: 21),
     initialValue: mode,
     onSelected: onChanged,
     itemBuilder: (_) => const [
-      PopupMenuItem(value: ThemeMode.system, child: Text('跟随系统')),
-      PopupMenuItem(value: ThemeMode.light, child: Text('浅色')),
-      PopupMenuItem(value: ThemeMode.dark, child: Text('深色')),
+      PopupMenuItem(value: ThemeMode.system, child: LText('跟随系统')),
+      PopupMenuItem(value: ThemeMode.light, child: LText('浅色')),
+      PopupMenuItem(value: ThemeMode.dark, child: LText('深色')),
     ],
   );
 }
@@ -174,7 +175,7 @@ class GlassNavigationBar extends StatelessWidget {
                       child: Semantics(
                         button: true,
                         selected: selected,
-                        label: labels[i],
+                        label: tr(context, labels[i]),
                         child: ExcludeSemantics(
                           child: InkWell(
                             key: Key('nav-$i'),
@@ -208,7 +209,7 @@ class GlassNavigationBar extends StatelessWidget {
                                           : FontWeight.w400,
                                       color: color,
                                     ),
-                                    child: Text(labels[i], maxLines: 1),
+                                    child: LText(labels[i], maxLines: 1),
                                   ),
                                 ],
                               ),

@@ -1,0 +1,18 @@
+{
+  "selection": {
+    "kind": "filters",
+    "filters": {
+      "statuses": [
+        "Active",
+        "Sold",
+        "Delisted"
+      ],
+      "query": "N13836326",
+      "transaction": "sale",
+      "sort": "priceAsc"
+    }
+  },
+  "page": {
+    "limit": 5
+  }
+}

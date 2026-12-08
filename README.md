@@ -1,13 +1,13 @@
 # Youju AI · Flutter UI v2
 
 Android / iOS 优先的新版 UI 原型。启动页为市场，底栏为 Agent、地图、市场、新闻、工具/收藏。
-默认运行不加载任何合成房源。当前没有真实后端。
+默认运行不加载任何合成房源。已接入独立测试后端；测试记录不是真实房源。
 
 ## 分支与契约
 
-新版在 `codex/youju-ui-v2`；旧分支 `codex/youju-ui-preview` 保持原提交。
+新版 UI 在 `codex/youju-ui-v2`；本次接入在独立的 `codex/youju-api-integration` 分支。
 `contracts/openapi.yaml` 是唯一 API 契约，目前为 **待确认草案**。
-`ApiClient` / `ApiRepository` 明确返回未接入错误，不调用假设的域名或接口。
+`ApiClient` / `ApiRepository` 根据契约集中请求；未配置地址时返回未接入错误，不回退到样例。
 草案未定义 API 域名、登录提供商、credit 或税费计算规则。
 
 ## 运行
@@ -17,12 +17,17 @@ Android / iOS 优先的新版 UI 原型。启动页为市场，底栏为 Agent�
 ```sh
 flutter pub get
 flutter run
+# 测试后端（非真实房源；不要同时开启 DEVELOPMENT_MOCK）
+flutter run --dart-define=TEST_BACKEND=true --dart-define=API_BASE_URL=http://10.0.0.82:5011
 # 仅供开发评审：明确标识的本地合成样例
 flutter run --dart-define=DEVELOPMENT_MOCK=true
 ```
 
 开发 mock 在 release 构建中被拒绝；本地记录与默认真实模式使用不同存储命名空间。
-当前 debug APK 为开发 mock，不是生产版本。素材沿用旧原型中的视频裁切，仅供内部评审。
+当前交付 debug APK 接入测试后端，不是生产版本。本地 mock 的素材仅供内部评审，API 缺图不会使用这些素材代替。
+网页端口3000、App测试入口、验证结果与限制见 [API 联调说明](docs/API_INTEGRATION.md)。
+测试房源数量和推荐模块的后台配置方式见 [市场配置说明](docs/MARKET_SETUP.md)。
+市场右上角地球图标、工具/收藏中的语言设置支持简体中文、繁體中文、English并保存选择。详情按概览、房屋属性、交易信息、位置与来源分类，宽屏自动分栏；字段范围及语言回退见 [语言与详情说明](docs/LANGUAGES_AND_PROPERTY_FIELDS.md)。
 
 ## Google Maps
 

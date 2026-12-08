@@ -1,0 +1,10 @@
+{
+  "capturedAt": "2026-12-02T21:11:33.5868409-05:00",
+  "method": "GET",
+  "url": "http://10.0.0.82:5011/v1/app-config",
+  "headers": {
+    "Accept": "application/json"
+  },
+  "body": null,
+  "status": 200
+}

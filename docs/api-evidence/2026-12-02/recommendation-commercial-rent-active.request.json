@@ -1,0 +1,25 @@
+{
+  "capturedAt": "2026-12-02T21:11:35.3199718-05:00",
+  "method": "POST",
+  "url": "http://10.0.0.82:5011/v1/listings/search",
+  "headers": {
+    "Accept": "application/json"
+  },
+  "body": {
+    "selection": {
+      "kind": "filters",
+      "filters": {
+        "statuses": [
+          "Active"
+        ],
+        "transaction": "rent",
+        "sort": "priceAsc",
+        "category": "Commercial"
+      }
+    },
+    "page": {
+      "limit": 20
+    }
+  },
+  "status": 200
+}

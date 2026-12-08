@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/theme.dart';
+import 'core/app_language.dart';
 import 'data/app_state.dart';
 import 'data/repository.dart';
 import 'ui.dart';
@@ -46,8 +48,24 @@ class _YoujuAppState extends State<YoujuApp> {
     builder: (context, _) => MaterialApp(
       title: 'Youju AI',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('zh'),
-      supportedLocales: const [Locale('zh'), Locale('en')],
+      locale: state.locale,
+      supportedLocales: const [
+        Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hans'),
+        Locale.fromSubtags(languageCode: 'zh', scriptCode: 'Hant'),
+        Locale('en'),
+      ],
+      builder: (context, child) => LanguageScope(
+        language: state.language,
+        onChanged: state.setLanguage,
+        child: kIsWeb
+            ? TooltipTheme(
+                data: TooltipTheme.of(
+                  context,
+                ).copyWith(waitDuration: const Duration(days: 1)),
+                child: child!,
+              )
+            : child!,
+      ),
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: youjuTheme(Brightness.light),
       darkTheme: youjuTheme(Brightness.dark),

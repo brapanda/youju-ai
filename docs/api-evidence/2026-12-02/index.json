@@ -1,0 +1,56 @@
+[
+  {
+    "name": "recommendation-freehold-sale-active",
+    "items": 20,
+    "total": 366,
+    "sampleId": "96652e74-f70f-4a5d-b893-82aa881607ce"
+  },
+  {
+    "name": "recommendation-freehold-rent-active",
+    "items": 20,
+    "total": 242,
+    "sampleId": "37c5d665-b03a-4251-bbdf-5458e37dc0f3"
+  },
+  {
+    "name": "recommendation-freehold-sale-sold",
+    "items": 20,
+    "total": 115,
+    "sampleId": "71bbf920-8834-483b-8e82-28978657820a"
+  },
+  {
+    "name": "recommendation-condo-sale-active",
+    "items": 20,
+    "total": 209,
+    "sampleId": "a6fbb80a-1d67-4029-83ba-6e3455453c23"
+  },
+  {
+    "name": "recommendation-condo-rent-active",
+    "items": 20,
+    "total": 180,
+    "sampleId": "29249f4d-2b0a-4745-b1f5-30716d9c760d"
+  },
+  {
+    "name": "recommendation-condo-sale-sold",
+    "items": 20,
+    "total": 48,
+    "sampleId": "1ed4ea70-3de9-4b0a-b44e-56ff76e1cb5b"
+  },
+  {
+    "name": "recommendation-commercial-sale-active",
+    "items": 20,
+    "total": 112,
+    "sampleId": "0a75d100-6255-4666-917b-e3e2c6e12b15"
+  },
+  {
+    "name": "recommendation-commercial-rent-active",
+    "items": 20,
+    "total": 148,
+    "sampleId": "0ec14041-aa14-4dd1-b009-1a204438b60f"
+  },
+  {
+    "name": "recommendation-commercial-sale-sold",
+    "items": 0,
+    "total": 0,
+    "sampleId": null
+  }
+]
