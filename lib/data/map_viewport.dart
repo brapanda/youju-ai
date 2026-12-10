@@ -19,10 +19,12 @@ class ListingMapItem {
     required this.longitude,
     this.listing,
     this.count = 0,
+    this.clusterStatus,
   });
   final String id;
   final double latitude, longitude;
   final Property? listing;
   final int count;
+  final String? clusterStatus;
   bool get isCluster => listing == null;
 }

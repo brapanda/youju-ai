@@ -74,7 +74,9 @@ class ApiClient {
       final response = await client
           .send(request)
           .then(http.Response.fromStream)
-          .timeout(const Duration(seconds: 12));
+          .timeout(
+            Duration(seconds: operation == 'sendAgentMessage' ? 60 : 12),
+          );
       dynamic decoded;
       try {
         decoded = jsonDecode(utf8.decode(response.bodyBytes));
@@ -103,6 +105,9 @@ class ApiClient {
       }
       return decoded;
     } on TimeoutException {
+      if (operation == 'sendAgentMessage') {
+        throw const ApiFailure(0, 'TIMEOUT', '等待 Agent 回复超时，可手动重试。');
+      }
       throw const ApiFailure(0, 'TIMEOUT', '连接超时，请检查测试服务器、局域网与端口。');
     } on http.ClientException {
       throw const ApiFailure(

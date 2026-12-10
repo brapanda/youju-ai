@@ -1,4 +1,6 @@
 import '../map/property_map.dart';
+import '../market/recommendation_list.dart';
+import '../../data/market_feed.dart';
 import '../../data/guest_agent.dart';
 import '../../data/models.dart';
 import '../../data/repository.dart';
@@ -65,6 +67,8 @@ class _AgentPageState extends State<AgentPage>
   List<String> messages = [];
   List<GuestAgentMessage> guestMessages = [];
   final Map<String, GuestAgentReply<Property>> guestReplies = {};
+  final restoredPreviews = <String, Future<List<Property>>>{};
+  final guestClock = Stopwatch();
   GuestAgentMessage? pendingGuest;
   bool get guest =>
       widget.state.repository is ApiRepository &&
@@ -252,6 +256,7 @@ class _AgentPageState extends State<AgentPage>
       messages = [];
       guestMessages = [];
       guestReplies.clear();
+      restoredPreviews.clear();
       pendingGuest = null;
       fixtureSnapshots = [];
       fixtureTurns = [];
@@ -341,6 +346,9 @@ class _AgentPageState extends State<AgentPage>
   }
 
   Future<void> sendGuest(String text) async {
+    guestClock
+      ..reset()
+      ..start();
     final question = pendingGuest?.content == text.trim()
         ? pendingGuest!
         : GuestAgentMessage.user(text);
@@ -390,6 +398,53 @@ class _AgentPageState extends State<AgentPage>
         scroll.jumpTo(scroll.position.maxScrollExtent);
       }
     });
+  }
+
+  void openGuestMap(Query query) {
+    if (widget.onMapQuery != null) {
+      widget.onMapQuery!(query);
+      return;
+    }
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          body: PropertyMap(
+            properties: const [],
+            query: query,
+            config: const AppConfig(),
+            state: widget.state,
+            schools: false,
+            onOpen: (p) => widget.onOpen(p, [p]),
+            onSchoolProperties: (_) {},
+          ),
+        ),
+      ),
+    );
+  }
+
+  void viewAllGuestResults(Map<String, dynamic> selection) {
+    final query = Query(selection: selection);
+    final navigator = Navigator.of(context);
+    final agentRoute = ModalRoute.of(context)!;
+    void showMap(Query target) {
+      if (!mounted) return;
+      navigator.popUntil((route) => route == agentRoute);
+      openGuestMap(target);
+    }
+
+    navigator.push(
+      MaterialPageRoute<void>(
+        builder: (_) => RecommendationListPage(
+          state: widget.state,
+          definition: RecommendationDefinition('agent', '搜索结果', 'table', [
+            RecommendationSource('搜索结果', query: query),
+          ]),
+          emptyTitle: '暂无匹配房源',
+          onMap: (_) => showMap(query),
+          onMapQuery: showMap,
+        ),
+      ),
+    );
   }
 
   @override
@@ -556,6 +611,10 @@ class _AgentPageState extends State<AgentPage>
                       style: const TextStyle(fontSize: 14),
                     ),
                     onTap: () async {
+                      if (guest && c.id == id) {
+                        closeHistory();
+                        return;
+                      }
                       stopTransport();
                       final request = ++generation;
                       setState(() {
@@ -601,6 +660,7 @@ class _AgentPageState extends State<AgentPage>
                               .toList();
                         }
                         guestReplies.clear();
+                        restoredPreviews.clear();
                         pendingGuest = null;
                         fixtureSnapshots = selected.fixtureSnapshots
                             .map(fixtureCopy)
@@ -748,8 +808,9 @@ class _AgentPageState extends State<AgentPage>
                               style: TextStyle(
                                 fontSize: 20,
                                 fontWeight: FontWeight.w500,
-                                color: Theme.of(context).colorScheme.onSurface
-                                    .withValues(alpha: .68),
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: .68),
                               ),
                             ),
                           ),
@@ -772,6 +833,14 @@ class _AgentPageState extends State<AgentPage>
                           ),
                           message: message,
                           reply: guestReplies[message.id],
+                          restore: () => restoredPreviews.putIfAbsent(
+                            message.id,
+                            () => (widget.state.repository as ApiRepository)
+                                .restoreAgentPreview(message),
+                          ),
+                          retryRestore: () => setState(
+                            () => restoredPreviews.remove(message.id),
+                          ),
                           state: widget.state,
                           onOpen: (p, list) {
                             generation++;
@@ -781,29 +850,9 @@ class _AgentPageState extends State<AgentPage>
                           onMap: (selection) {
                             generation++;
                             busy = false;
-                            if (widget.onMapQuery != null) {
-                              widget.onMapQuery!(Query(selection: selection));
-                            } else {
-                              // Route/MediaQuery rebuilds must not replace the
-                              // selection query and cancel a camera request.
-                              final query = Query(selection: selection);
-                              Navigator.of(context).push(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => Scaffold(
-                                    body: PropertyMap(
-                                      properties: const [],
-                                      query: query,
-                                      config: const AppConfig(),
-                                      state: widget.state,
-                                      schools: false,
-                                      onOpen: (p) => widget.onOpen(p, [p]),
-                                      onSchoolProperties: (_) {},
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }
+                            openGuestMap(Query(selection: selection));
                           },
+                          onViewAll: viewAllGuestResults,
                         ),
                     for (
                       var turn = 0;
@@ -853,10 +902,12 @@ class _AgentPageState extends State<AgentPage>
                           style: Theme.of(context).textTheme.bodySmall,
                         ),
                       ),
-                    if (busy)
-                      const Padding(
-                        padding: EdgeInsets.all(24),
-                        child: Center(child: CircularProgressIndicator()),
+                    if (busy && !guest)
+                      Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          children: [const CircularProgressIndicator()],
+                        ),
                       ),
                     if (error != null)
                       StateMessage(
@@ -891,6 +942,7 @@ class _AgentPageState extends State<AgentPage>
                   ],
                 ),
         ),
+        if (busy && guest) GuestAgentWait(clock: guestClock),
         SafeArea(
           top: false,
           bottom: !keyboard,
@@ -964,23 +1016,26 @@ class _AgentPageState extends State<AgentPage>
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          TextField(
-            key: const Key('agent-input'),
-            enabled: !busy,
-            controller: input,
-            focusNode: inputFocus,
-            minLines: inputFocus.hasFocus ? 2 : 1,
-            maxLines: 4,
-            textInputAction: TextInputAction.newline,
-            keyboardType: TextInputType.multiline,
-            style: const TextStyle(fontSize: 16, height: 1.5),
-            decoration: InputDecoration(
-              hintText: tr(context, '询问 Youju'),
-              filled: false,
-              contentPadding: EdgeInsets.fromLTRB(4, 5, 4, 8),
-              border: InputBorder.none,
-              enabledBorder: InputBorder.none,
-              focusedBorder: InputBorder.none,
+          Semantics(
+            container: true,
+            child: TextField(
+              key: const Key('agent-input'),
+              enabled: !busy,
+              controller: input,
+              focusNode: inputFocus,
+              minLines: inputFocus.hasFocus ? 2 : 1,
+              maxLines: 4,
+              textInputAction: TextInputAction.newline,
+              keyboardType: TextInputType.multiline,
+              style: const TextStyle(fontSize: 16, height: 1.5),
+              decoration: InputDecoration(
+                hintText: tr(context, '询问 Youju'),
+                filled: false,
+                contentPadding: EdgeInsets.fromLTRB(4, 5, 4, 8),
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+              ),
             ),
           ),
           Row(
@@ -999,8 +1054,9 @@ class _AgentPageState extends State<AgentPage>
                     ? null
                     : () => send(input.text),
                 style: IconButton.styleFrom(
-                  backgroundColor: Theme.of(context).colorScheme.onSurface
-                      .withValues(alpha: .13),
+                  backgroundColor: Theme.of(
+                    context,
+                  ).colorScheme.onSurface.withValues(alpha: .13),
                 ),
                 icon: const Icon(Icons.arrow_upward_rounded, size: 22),
               ),

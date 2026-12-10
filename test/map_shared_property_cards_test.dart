@@ -42,6 +42,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.byType(MapPropertyResults), findsOneWidget);
       expect(find.byType(PropertyTableRow), findsOneWidget);
+      final sheet = t.getRect(find.byType(MapResultSheet));
+      final card = t.getRect(find.byType(PropertyTableRow));
+      expect(sheet.bottom - card.bottom, lessThan(32));
       expect(find.text(r'$380,000'), findsOneWidget);
       expect(find.text('4+2'), findsOneWidget);
       expect(find.textContaining('TEST-M-001'), findsOneWidget);

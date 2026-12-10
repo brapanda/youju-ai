@@ -14,6 +14,8 @@ class Query {
     this.minPrice,
     this.maxPrice,
     this.beds = 0,
+    this.bedroomCounts = const {},
+    this.openHouse,
     this.baths = 0,
     this.parking = 0,
     this.sort = 'priceAsc',
@@ -29,6 +31,8 @@ class Query {
   final double? minPrice, maxPrice, latitude, longitude;
   final double radiusKm;
   final int beds, baths, parking;
+  final Set<int> bedroomCounts;
+  final String? openHouse;
 
   /// Original server selection, independent of preview and camera position.
   final Map<String, dynamic>? selection;
@@ -54,6 +58,8 @@ class Query {
     minPrice: minPrice,
     maxPrice: maxPrice,
     beds: beds,
+    bedroomCounts: bedroomCounts,
+    openHouse: openHouse,
     baths: baths,
     parking: parking,
     sort: sort,

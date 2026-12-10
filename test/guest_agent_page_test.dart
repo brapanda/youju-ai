@@ -59,10 +59,12 @@ Map<String, dynamic> reply(
     'createdAt': null,
   },
   'selection': selection,
-  'preview': {
-    'items': preview,
-    'page': {'hasMore': false, 'nextCursor': null, 'limit': 20},
-  },
+  'preview': selection == null
+      ? null
+      : {
+          'items': preview,
+          'page': {'hasMore': false, 'nextCursor': null, 'limit': 20},
+        },
 };
 AppState apiState(Future<http.Response> Function(http.Request) handler) =>
     AppState(
@@ -148,6 +150,74 @@ void main() {
         InMemorySharedPreferencesAsync.empty(),
   );
 
+  testWidgets('view all pages the original selection even with no preview', (
+    t,
+  ) async {
+    addTearDown(t.view.resetPhysicalSize);
+    addTearDown(t.view.resetDevicePixelRatio);
+    final requests = <Map<String, dynamic>>[];
+    final paths = <String>[];
+    final selection = {
+      'kind': 'filters',
+      'filters': {
+        'transaction': 'rent',
+        'statuses': ['Sold'],
+      },
+    };
+    final state = apiState((request) async {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      paths.add(request.url.path);
+      if (request.url.path == '/v1/agent/messages') {
+        return jsonResponse(reply(body, selection: selection));
+      }
+      requests.add(body);
+      final first = requests.length == 1;
+      return jsonResponse({
+        'items': [
+          {
+            ...publicListing(first ? 'one' : 'two'),
+            'transaction': 'rent',
+            'status': 'Sold',
+          },
+        ],
+        'page': {'hasMore': first, 'nextCursor': first ? 'page-two' : null},
+      });
+    });
+    addTearDown(state.dispose);
+    await mount(t, state);
+    await compose(t, 'Find rentals');
+    await t.pumpAndSettle();
+    await t.tap(find.text('查看全部'));
+    await t.pumpAndSettle();
+    expect(find.text('搜索结果'), findsOneWidget);
+    expect(
+      t.widget<LargePropertyCard>(find.byType(LargePropertyCard)).property.id,
+      'one',
+    );
+    final more = find.byKey(const Key('recommendation-load-more'));
+    await t.ensureVisible(more);
+    await t.tap(more);
+    await t.pumpAndSettle();
+    expect(
+      t
+          .widgetList<LargePropertyCard>(find.byType(LargePropertyCard))
+          .map((c) => c.property.id),
+      ['one', 'two'],
+    );
+    expect(paths, [
+      '/v1/agent/messages',
+      '/v1/listings/search',
+      '/v1/listings/search',
+    ]);
+    expect(requests.map((body) => body['selection']), [selection, selection]);
+    expect(requests.last['page']['cursor'], 'page-two');
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.text('Server server-answer'), findsOneWidget);
+    expect(find.text('查看地图'), findsOneWidget);
+    await state.flush();
+  });
+
   testWidgets(
     'guest agent role history',
     (t) => onDesktop(() async {
@@ -159,11 +229,25 @@ void main() {
       );
       final bodies = <Map<String, dynamic>>[];
       final paths = <String>[];
+      final restored = <Object?>[];
       Future<http.Response> handler(http.Request request) async {
         paths.add(request.url.path);
         final body = jsonDecode(request.body) as Map<String, dynamic>;
+        if (request.url.path == '/v1/listings/search') {
+          restored.add(body['selection']);
+          return jsonResponse({
+            'items': [publicListing('two'), publicListing('one')],
+            'page': {'hasMore': false, 'nextCursor': null},
+          });
+        }
         bodies.add(body);
-        return jsonResponse(reply(body, id: 'answer-${bodies.length}'));
+        return jsonResponse(
+          reply(
+            body,
+            id: 'answer-${bodies.length}',
+            preview: [publicListing('one'), publicListing('two')],
+          ),
+        );
       }
 
       final state = apiState(handler);
@@ -210,13 +294,40 @@ void main() {
         find.byKey(const ValueKey('agent-guest-assistant:answer-1')),
         findsOneWidget,
       );
+      expect(
+        cold.conversations.single.guestMessages.last.savedSelection,
+        filteredSelection,
+      );
+      expect(find.text('查看全部'), findsOneWidget);
+      expect(find.text('当前筛选暂无房源预览'), findsNothing);
+      expect(
+        t
+            .widget<PropertyTable>(find.byType(PropertyTable))
+            .properties
+            .map((p) => p.id),
+        ['one', 'two'],
+      );
+      expect(restored.single, {
+        'kind': 'ids',
+        'listingIds': ['one', 'two'],
+      });
       await compose(t, 'follow up');
       await t.pumpAndSettle();
       final context = bodies.last['context'] as List;
+      expect(
+        context.any(
+          (m) => m.containsKey('savedSelection') || m.containsKey('previewIds'),
+        ),
+        isFalse,
+      );
       expect(context.map((m) => m['role']), ['user', 'user', 'assistant']);
       expect(context.map((m) => m['id']).toSet(), hasLength(3));
       expect(bodies.last['clientConversationId'], 'legacy');
-      expect(paths, ['/v1/agent/messages', '/v1/agent/messages']);
+      expect(paths, [
+        '/v1/agent/messages',
+        '/v1/listings/search',
+        '/v1/agent/messages',
+      ]);
       expect(
         context.any((m) => m['id'] == bodies.last['clientMessageId']),
         isFalse,
@@ -230,6 +341,9 @@ void main() {
           jsonDecode((await prefs.getString('youju.history'))!) as List;
       final row = saved.single as Map<String, dynamic>;
       row['messages'] = row.remove('guestMessages');
+      for (final m in row['messages']) {
+        (m as Map).remove('previewIds');
+      }
       await prefs.setString('youju.history', jsonEncode(saved));
       final previousJson = apiState(handler);
       addTearDown(previousJson.dispose);
@@ -241,6 +355,7 @@ void main() {
       );
       await mount(t, previousJson);
       await openHistory(t, 'old string history');
+      expect(restored.last, filteredSelection);
       expect(
         find.byKey(const ValueKey('agent-guest-assistant:answer-2')),
         findsOneWidget,
@@ -316,13 +431,16 @@ void main() {
         await mount(t, state);
         await compose(t, 'full selection');
         await t.pumpAndSettle();
-        expect(find.text('No preview listings'), findsOneWidget);
+        expect(
+          find.text('当前筛选暂无房源预览'),
+          selection == null ? findsNothing : findsOneWidget,
+        );
         if (selection == null) {
-          expect(find.text('View map'), findsNothing);
-          expect(find.text('View all'), findsNothing);
+          expect(find.text('查看地图'), findsNothing);
+          expect(find.text('查看全部'), findsNothing);
         } else {
-          expect(find.text('View all'), findsOneWidget);
-          await t.tap(find.text('View map'));
+          expect(find.text('查看全部'), findsOneWidget);
+          await t.tap(find.text('查看地图'));
           await t.pumpAndSettle();
           final map = t.state<PropertyMapState>(find.byType(PropertyMap));
           map.updateViewport(const MapViewport(43.4, -80, 44, -79, 11));

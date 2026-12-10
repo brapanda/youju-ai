@@ -138,7 +138,7 @@ class AppState extends ChangeNotifier {
                         .map(
                           (m) => m is String
                               ? GuestAgentMessage.user(m)
-                              : GuestAgentMessage.fromJson(
+                              : GuestAgentMessage.fromHistoryJson(
                                   Map<String, dynamic>.from(m as Map),
                                 ),
                         )
@@ -301,7 +301,7 @@ class AppState extends ChangeNotifier {
               'messages': c.messages,
               if (!mortgageFixtureEnabled && c.guestMessages.isNotEmpty)
                 'guestMessages': c.guestMessages
-                    .map((m) => m.toJson())
+                    .map((m) => m.toHistoryJson())
                     .toList(),
               if (mortgageFixtureEnabled)
                 'fixtureSnapshots': c.fixtureSnapshots,

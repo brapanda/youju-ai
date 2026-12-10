@@ -2786,6 +2786,19 @@ components:
         minBedrooms:
           type: "number"
           minimum: 0
+        bedroomCounts:
+          type: "array"
+          items:
+            type: "integer"
+            minimum: 0
+            maximum: 5
+          uniqueItems: true
+          minItems: 1
+          description: "并集：0–4 精确匹配，5 表示 5 间及以上。不限时省略。"
+        openHouse:
+          type: "string"
+          enum: ["today", "tomorrow", "next7Days", "anyUpcoming"]
+          description: "仅有效公开开放日；America/Toronto 本地日历。七天含今天，anyUpcoming 含进行中及未来，不限时省略。"
         minBathrooms:
           type: "number"
           minimum: 0
@@ -2797,8 +2810,7 @@ components:
         minParkingSpaces:
           type: "integer"
           minimum: 0
-          description: "总停车/室外停车定义待确认，由 listing-options 提供。"
-          x-confirmation-status: "field-definition-pending"
+          description: "至少多少个总车位，使用 AMP ParkingTotal；未知值不匹配，不将不同字段相加。"
         near:
           $ref: "#/components/schemas/Coordinate"
         radiusKm:
@@ -3409,6 +3421,11 @@ components:
         count:
           type: "integer"
           minimum: 2
+        listingStatus:
+          description: "房源聚合内所有成员的共同状态。混合、未知或非房源时为空。"
+          anyOf:
+            - enum: ["Active", "Sold", "Delisted"]
+            - type: "null"
         position:
           $ref: "#/components/schemas/Coordinate"
         bounds:

@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 const mint = Color(0xFF10A37F);
 const forest = mint;
+const appFont = 'Huninn';
+const appFontFallback = ['NotoSansSC'];
 ThemeData youjuTheme(Brightness brightness) {
   final dark = brightness == Brightness.dark;
   final scheme = ColorScheme.fromSeed(seedColor: mint, brightness: brightness)
@@ -16,31 +18,40 @@ ThemeData youjuTheme(Brightness brightness) {
             ? const Color(0xFF34373D)
             : const Color(0xFFE0E3E5),
       );
-  final base = ThemeData(brightness: brightness, useMaterial3: true);
+  final base = ThemeData(
+    brightness: brightness,
+    useMaterial3: true,
+    fontFamily: appFont,
+    fontFamilyFallback: appFontFallback,
+  );
   return base.copyWith(
     colorScheme: scheme,
     scaffoldBackgroundColor: Colors.transparent,
     textTheme: base.textTheme
         .apply(
-          fontFamily: 'NotoSansSC',
+          fontFamily: appFont,
+          fontFamilyFallback: appFontFallback,
           bodyColor: scheme.onSurface,
           displayColor: scheme.onSurface,
         )
         .copyWith(
           bodyMedium: TextStyle(
-            fontFamily: 'NotoSansSC',
+            fontFamily: appFont,
+            fontFamilyFallback: appFontFallback,
             fontSize: 14,
             height: 1.45,
             color: scheme.onSurface,
           ),
           bodySmall: TextStyle(
-            fontFamily: 'NotoSansSC',
+            fontFamily: appFont,
+            fontFamilyFallback: appFontFallback,
             fontSize: 12,
             height: 1.4,
             color: scheme.onSurfaceVariant,
           ),
           titleLarge: TextStyle(
-            fontFamily: 'NotoSansSC',
+            fontFamily: appFont,
+            fontFamilyFallback: appFontFallback,
             fontSize: 22,
             fontWeight: FontWeight.w600,
             height: 1.3,
@@ -51,7 +62,8 @@ ThemeData youjuTheme(Brightness brightness) {
       backgroundColor: Colors.transparent,
       scrolledUnderElevation: 0,
       titleTextStyle: TextStyle(
-        fontFamily: 'NotoSansSC',
+        fontFamily: appFont,
+        fontFamilyFallback: appFontFallback,
         fontSize: 21,
         fontWeight: FontWeight.w600,
         color: scheme.onSurface,

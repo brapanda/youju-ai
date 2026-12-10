@@ -109,8 +109,8 @@ void main() {
         isTrue,
       );
       // Hit the real page action. Its production fallback opens the real PropertyMap.
-      await t.ensureVisible(find.text('View map'));
-      await t.tap(find.text('View map'));
+      await t.ensureVisible(find.text('查看地图'));
+      await t.tap(find.text('查看地图'));
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       final map = t.state<PropertyMapState>(find.byType(PropertyMap));

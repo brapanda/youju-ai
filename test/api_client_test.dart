@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,6 +10,32 @@ import 'package:youju_ai/data/repository.dart';
 import 'package:youju_ai/data/models.dart';
 
 void main() {
+  testWidgets('only Agent requests wait beyond the ordinary deadline', (
+    t,
+  ) async {
+    final agentBody = Completer<http.Response>();
+    final configBody = Completer<http.Response>();
+    final client = ApiClient(
+      baseUrl: 'https://unit.invalid',
+      transport: MockClient(
+        (r) => r.url.path.endsWith('/messages')
+            ? agentBody.future
+            : configBody.future,
+      ),
+    );
+    final agent = client.call('sendAgentMessage', body: {});
+    final configTimedOut = expectLater(
+      client.call('getAppConfig'),
+      throwsA(isA<ApiFailure>().having((e) => e.code, 'code', 'TIMEOUT')),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 18));
+    await configTimedOut;
+    agentBody.complete(http.Response('{"answer":"ok"}', 200));
+    expect(await agent, {'answer': 'ok'});
+    configBody.complete(http.Response('{}', 200));
+  });
+
   test('market page retains first batch when server repeats cursor', () async {
     final requests = <Map<String, dynamic>>[];
     final repository = ApiRepository(

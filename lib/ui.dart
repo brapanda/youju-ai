@@ -238,6 +238,7 @@ class _AppShellState extends State<AppShell> {
   }
 
   final navigationKey = GlobalKey();
+  bool agentVisited = false;
   @override
   Widget build(BuildContext context) {
     final keyboard = MediaQuery.viewInsetsOf(context).bottom > 0;
@@ -247,7 +248,10 @@ class _AppShellState extends State<AppShell> {
       embedded: tab == 0,
       onChanged: (i) {
         FocusScope.of(context).unfocus();
-        setState(() => tab = i);
+        setState(() {
+          tab = i;
+          if (i == 0) agentVisited = true;
+        });
       },
     );
     return Atmosphere(
@@ -302,97 +306,120 @@ class _AppShellState extends State<AppShell> {
                       ),
                     ),
                   Expanded(
-                    child: switch (tab) {
-                      0 => AgentPage(
-                        keyboardVisible: keyboard,
-                        state: state,
-                        onOpen: (p, list) => open(p, list),
-                        onMap: mapResults,
-                        onMapQuery: agentMap,
-                        navigation: navigation,
-                      ),
-                      1 => Padding(
-                        padding: const EdgeInsets.only(bottom: 100),
-                        child: Column(
-                          children: [
-                            Padding(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 16,
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (tab == 0 ||
+                            (agentVisited && !state.mortgageFixtureEnabled))
+                          Offstage(
+                            offstage: tab != 0,
+                            child: ExcludeFocus(
+                              excluding: tab != 0,
+                              child: TickerMode(
+                                enabled: tab == 0,
+                                child: AgentPage(
+                                  keyboardVisible: tab == 0 && keyboard,
+                                  state: state,
+                                  onOpen: (p, list) => open(p, list),
+                                  onMap: mapResults,
+                                  onMapQuery: agentMap,
+                                  navigation: tab == 0
+                                      ? navigation
+                                      : const SizedBox.shrink(),
+                                ),
                               ),
-                              child: Row(
+                            ),
+                          ),
+                        if (tab != 0)
+                          switch (tab) {
+                            1 => Padding(
+                              padding: const EdgeInsets.only(bottom: 100),
+                              child: Column(
                                 children: [
-                                  Expanded(
-                                    child: LText(
-                                      locationLabel,
-                                      style: const TextStyle(fontSize: 12),
+                                  Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 16,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Expanded(
+                                          child: LText(
+                                            locationLabel,
+                                            style: const TextStyle(
+                                              fontSize: 12,
+                                            ),
+                                          ),
+                                        ),
+                                        IconButton(
+                                          onPressed: filters,
+                                          tooltip: tr(context, '筛选房源'),
+                                          icon: const Icon(Icons.tune),
+                                        ),
+                                        FilterChip(
+                                          label: const LText('学校'),
+                                          selected: schoolMode,
+                                          onSelected: (v) =>
+                                              setState(() => schoolMode = v),
+                                        ),
+                                      ],
                                     ),
                                   ),
-                                  IconButton(
-                                    onPressed: filters,
-                                    tooltip: tr(context, '筛选房源'),
-                                    icon: const Icon(Icons.tune),
+                                  Expanded(
+                                    child: PropertyMap(
+                                      properties: properties,
+                                      query: query,
+                                      config: config,
+                                      state: state,
+                                      schools: schoolMode,
+                                      onOpen: open,
+                                      onSchoolProperties: (_) => notice(
+                                        context,
+                                        '学区房查询需已确认的学校边界 API。',
+                                      ),
+                                    ),
                                   ),
-                                  FilterChip(
-                                    label: const LText('学校'),
-                                    selected: schoolMode,
-                                    onSelected: (v) =>
-                                        setState(() => schoolMode = v),
-                                  ),
+                                  if (loading) const LinearProgressIndicator(),
+                                  if (error != null)
+                                    Padding(
+                                      padding: const EdgeInsets.all(12),
+                                      child: LText(error!),
+                                    ),
                                 ],
                               ),
                             ),
-                            Expanded(
-                              child: PropertyMap(
-                                properties: properties,
-                                query: query,
-                                config: config,
-                                state: state,
-                                schools: schoolMode,
-                                onOpen: open,
-                                onSchoolProperties: (_) =>
-                                    notice(context, '学区房查询需已确认的学校边界 API。'),
-                              ),
+                            2 => MarketPage(
+                              state: state,
+                              config: config,
+                              properties: properties,
+                              query: query,
+                              loading: loading,
+                              error: error,
+                              locationLabel: locationLabel,
+                              locating: locating,
+                              onLocate: locate,
+                              onQuery: update,
+                              onFilter: filters,
+                              onOpen: (p, list) => open(p, list),
+                              onMap: mapResults,
+                              onMapQuery: searchMap,
+                              onRefresh: load,
+                              onLoadMore: hasMore ? loadMore : null,
+                              loadingMore: loadingMore,
+                              paginationError: paginationError,
+                              onSaved: () => setState(() => tab = 4),
                             ),
-                            if (loading) const LinearProgressIndicator(),
-                            if (error != null)
-                              Padding(
-                                padding: const EdgeInsets.all(12),
-                                child: LText(error!),
-                              ),
-                          ],
-                        ),
-                      ),
-                      2 => MarketPage(
-                        state: state,
-                        config: config,
-                        properties: properties,
-                        query: query,
-                        loading: loading,
-                        error: error,
-                        locationLabel: locationLabel,
-                        locating: locating,
-                        onLocate: locate,
-                        onQuery: update,
-                        onFilter: filters,
-                        onOpen: (p, list) => open(p, list),
-                        onMap: mapResults,
-                        onMapQuery: searchMap,
-                        onRefresh: load,
-                        onLoadMore: hasMore ? loadMore : null,
-                        loadingMore: loadingMore,
-                        paginationError: paginationError,
-                        onSaved: () => setState(() => tab = 4),
-                      ),
-                      3 => NewsPage(state: state),
-                      _ => ToolsPage(
-                        state: state,
-                        onOpen: (p, list) => open(p, list),
-                        onSchools: () => setState(() {
-                          tab = 1;
-                          schoolMode = true;
-                        }),
-                      ),
-                    },
+                            3 => NewsPage(state: state),
+                            _ => ToolsPage(
+                              state: state,
+                              onOpen: (p, list) => open(p, list),
+                              onSchools: () => setState(() {
+                                tab = 1;
+                                schoolMode = true;
+                              }),
+                            ),
+                          },
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -489,8 +516,9 @@ class _PropertyPageState extends State<PropertyPage> {
       if (mounted) await showPropertyShareSheet(context, property);
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context)
-            .showSnackBar(SnackBar(content: LText('详情加载失败')));
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: LText('详情加载失败')));
       }
     }
   }
@@ -691,21 +719,60 @@ class _FilterSheetState extends State<FilterSheet> {
       city = widget.initial.city,
       community = widget.initial.community,
       type = widget.initial.type;
-  late int beds = widget.initial.beds,
-      baths = widget.initial.baths,
-      parking = widget.initial.parking;
-  late final minimum = TextEditingController(
-    text: widget.initial.minPrice?.toStringAsFixed(0),
-  );
-  late final maximum = TextEditingController(
-    text: widget.initial.maxPrice?.toStringAsFixed(0),
-  );
-  String? validation;
-  @override
-  void dispose() {
-    minimum.dispose();
-    maximum.dispose();
-    super.dispose();
+  late int baths = widget.initial.baths, parking = widget.initial.parking;
+  late final bedrooms = <int>{
+    ...widget.initial.bedroomCounts,
+    if (widget.initial.bedroomCounts.isEmpty && widget.initial.beds > 0)
+      for (var n = widget.initial.beds.clamp(0, 5); n <= 5; n++) n,
+  };
+  bool bedroomsEdited = false;
+  late String? openHouse = widget.initial.openHouse;
+  static const houseWindows = {
+    '不筛选': null,
+    '今天': 'today',
+    '明天': 'tomorrow',
+    '七天内': 'next7Days',
+    '所有': 'anyUpcoming',
+  };
+  late double? minimum = widget.initial.minPrice,
+      maximum = widget.initial.maxPrice;
+
+  Widget priceControl() {
+    final step = kind == ListingKind.sale ? 25000.0 : 100.0;
+    final defaultCap = kind == ListingKind.sale ? 5000000.0 : 20000.0;
+    // The final stop means no upper bound. Keep externally supplied prices representable.
+    final original = kind == widget.initial.kind
+        ? widget.initial
+        : const Query();
+    final cap = [
+      defaultCap,
+      if (original.maxPrice != null) original.maxPrice! + step,
+      if (original.minPrice != null) original.minPrice! + step,
+    ].reduce((a, b) => a > b ? a : b);
+    String price(double? amount) => amount == null
+        ? tr(context, '不限')
+        : '\$${MaterialLocalizations.of(context).formatDecimal(amount.round())}';
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        LText(
+          kind == ListingKind.sale ? '售价范围（CAD）' : '租金范围（CAD）',
+          style: const TextStyle(fontWeight: FontWeight.w600),
+        ),
+        Text('${price(minimum)} — ${price(maximum)}'),
+        RangeSlider(
+          min: 0,
+          max: cap,
+          divisions: (cap / step).ceil().clamp(1, 1000),
+          values: RangeValues(minimum ?? 0, maximum ?? cap),
+          labels: RangeLabels(price(minimum), price(maximum)),
+          onChanged: (values) => setState(() {
+            minimum = values.start == 0 ? null : values.start.roundToDouble();
+            maximum = values.end == cap ? null : values.end.roundToDouble();
+          }),
+        ),
+      ],
+    );
   }
 
   Widget choices(
@@ -777,7 +844,15 @@ class _FilterSheetState extends State<FilterSheet> {
                   '交易',
                   ['出售', '出租'],
                   kind == ListingKind.sale ? '出售' : '出租',
-                  (v) => kind = v == '出售' ? ListingKind.sale : ListingKind.rent,
+                  (v) {
+                    final next = v == '出售'
+                        ? ListingKind.sale
+                        : ListingKind.rent;
+                    if (kind != next) {
+                      kind = next;
+                      minimum = maximum = null;
+                    }
+                  },
                   all: false,
                 ),
                 choices(
@@ -796,7 +871,7 @@ class _FilterSheetState extends State<FilterSheet> {
                     ),
                   if (apiOptions == null && optionsError == null)
                     const LinearProgressIndicator(),
-                  const LText('当前区域字典为空，使用默认 Toronto；车库/停车口径及价格币种仍待确认。'),
+                  const LText('停车位按房源总车位数筛选。'),
                   DropdownButtonFormField<String>(
                     initialValue: type,
                     isExpanded: true,
@@ -850,49 +925,60 @@ class _FilterSheetState extends State<FilterSheet> {
                     (v) => type = v,
                   ),
                 ],
-                Row(
+                priceControl(),
+                const SizedBox(height: 20),
+                const LText(
+                  '卧室（多选）',
+                  style: TextStyle(fontWeight: FontWeight.w600),
+                ),
+                Wrap(
+                  spacing: 8,
                   children: [
-                    Expanded(
-                      child: TextField(
-                        controller: minimum,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: tr(context, '最低价格（币种由服务确认）'),
-                        ),
-                      ),
+                    FilterChip(
+                      label: const LText('所有'),
+                      selected: bedrooms.isEmpty,
+                      onSelected: (_) => setState(() {
+                        bedroomsEdited = true;
+                        bedrooms.clear();
+                      }),
                     ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TextField(
-                        controller: maximum,
-                        keyboardType: TextInputType.number,
-                        decoration: InputDecoration(
-                          labelText: tr(context, '最高价格'),
-                        ),
+                    for (var n = 0; n <= 5; n++)
+                      FilterChip(
+                        label: Text(n == 5 ? '5+' : '$n'),
+                        selected: bedrooms.contains(n),
+                        onSelected: (on) => setState(() {
+                          bedroomsEdited = true;
+                          if (on) {
+                            bedrooms.add(n);
+                          } else {
+                            bedrooms.remove(n);
+                          }
+                        }),
                       ),
-                    ),
                   ],
                 ),
                 const SizedBox(height: 20),
                 choices(
-                  '卧室至少',
-                  ['0', '1', '2', '3', '4', '5'],
-                  '$beds',
-                  (v) => beds = int.parse(v!),
-                  all: false,
-                ),
-                choices(
                   '卫生间至少',
-                  ['0', '1', '2', '3', '4'],
-                  '$baths',
-                  (v) => baths = int.parse(v!),
+                  ['所有', '1+', '2+', '3+', '4+', '5+'],
+                  baths == 0 ? '所有' : '$baths+',
+                  (v) => baths = v == '所有' ? 0 : int.parse(v![0]),
                   all: false,
                 ),
                 choices(
                   '停车位至少',
-                  ['0', '1', '2', '3'],
-                  '$parking',
-                  (v) => parking = int.parse(v!),
+                  ['所有', '1+', '2+', '3+', '4+', '5+'],
+                  parking == 0 ? '所有' : '$parking+',
+                  (v) => parking = v == '所有' ? 0 : int.parse(v![0]),
+                  all: false,
+                ),
+                choices(
+                  'Open House',
+                  houseWindows.keys.toList(),
+                  houseWindows.entries
+                      .firstWhere((e) => e.value == openHouse)
+                      .key,
+                  (v) => openHouse = houseWindows[v],
                   all: false,
                 ),
                 choices(
@@ -910,13 +996,6 @@ class _FilterSheetState extends State<FilterSheet> {
                   },
                   all: false,
                 ),
-                if (validation != null)
-                  LText(
-                    validation!,
-                    style: TextStyle(
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
               ],
             ),
           ),
@@ -925,16 +1004,6 @@ class _FilterSheetState extends State<FilterSheet> {
             child: FilledButton(
               key: const Key('apply-filters'),
               onPressed: () {
-                final min = double.tryParse(minimum.text),
-                    max = double.tryParse(maximum.text);
-                if ((minimum.text.isNotEmpty &&
-                        (min == null || !min.isFinite || min < 0)) ||
-                    (maximum.text.isNotEmpty &&
-                        (max == null || !max.isFinite || max < 0)) ||
-                    (min != null && max != null && min > max)) {
-                  setState(() => validation = '请输入有效价格，最低价格不可超过最高价格。');
-                  return;
-                }
                 Navigator.pop(
                   context,
                   Query(
@@ -945,9 +1014,13 @@ class _FilterSheetState extends State<FilterSheet> {
                     city: city,
                     community: community,
                     type: type,
-                    minPrice: min,
-                    maxPrice: max,
-                    beds: beds,
+                    minPrice: minimum,
+                    maxPrice: maximum,
+                    beds: bedroomsEdited ? 0 : widget.initial.beds,
+                    bedroomCounts: bedroomsEdited
+                        ? Set.of(bedrooms)
+                        : widget.initial.bedroomCounts,
+                    openHouse: openHouse,
                     baths: baths,
                     parking: parking,
                     sort: sort,

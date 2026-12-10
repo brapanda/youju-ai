@@ -501,6 +501,13 @@ AI 摘要|AI summary|AI 摘要
 上一套|Previous listing|上一套
 下一套|Next listing|下一套
 查看地图|View map|查看地圖
+查看全部|View all|查看全部
+当前筛选暂无房源预览|No preview listings for this search|目前篩選暫無房源預覽
+正在恢复房源卡片…|Loading listing cards…|正在恢復房源卡片…
+重新加载房源卡片|Retry loading listing cards|重新載入房源卡片
+房源目录|Listing catalog|房源目錄
+已提交问题，等待回复…|Question sent. Waiting for a reply…|已提交問題，等待回覆…
+你|You|你
 左右滑动切换房源|Swipe to change listing|左右滑動切換房源
 出售|For sale|出售
 出租|For rent|出租
@@ -632,6 +639,27 @@ API 数据|API data|API 資料
 学校排名|School rankings|學校排名
 学校|Schools|學校
 学校列表|School list|學校列表
+展开列表|Expand list|展開列表
+收起列表|Collapse list|收起列表
+售价范围（CAD）|Sale price range (CAD)|售價範圍（CAD）
+租金范围（CAD）|Rent range (CAD)|租金範圍（CAD）
+卧室（多选）|Bedrooms (select multiple)|臥室（多選）
+所有|All|所有
+不筛选|No filter|不篩選
+今天|Today|今天
+明天|Tomorrow|明天
+七天内|Next 7 days|七天內
+停车位按房源总车位数筛选。|Parking uses the reported total number of spaces.|停車位按房源總車位數篩選。
+坐标视图 · 无底图|Coordinate view · no basemap|座標視圖 · 無底圖
+缩小|Zoom out|縮小
+放大|Zoom in|放大
+回到初始范围|Reset view|回到初始範圍
+展开聚合房源|Open listing group|展開聚合房源
+地图房源刷新失败|Unable to refresh map listings|地圖房源重新整理失敗
+地图房源加载失败|Unable to load map listings|地圖房源載入失敗
+聚合房源加载失败|Unable to load listing group|聚合房源載入失敗
+范围已改变，请重新选择聚合房源。|View changed. Select a current group.|範圍已改變，請重新選擇聚合房源。
+此范围暂无公开房源|No public listings in this view|此範圍暫無公開房源
 学校暂不可用|Schools unavailable|學校暫不可用
 学区房源|School-area listings|學區房源
 显示边界|Show boundary|顯示邊界

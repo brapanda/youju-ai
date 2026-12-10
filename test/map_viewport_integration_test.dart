@@ -13,6 +13,9 @@ import 'package:youju_ai/data/models.dart';
 import 'package:youju_ai/data/repository.dart';
 import 'package:youju_ai/features/map/map_viewport_controller.dart';
 import 'package:youju_ai/features/map/map_property_cards.dart';
+import 'package:youju_ai/features/map/listing_marker.dart';
+import 'package:youju_ai/core/theme.dart';
+import 'package:youju_ai/features/map/property_map.dart';
 
 // Wire shapes from build/map-viewport-002/map-wire-examples.json.
 // Keep responses self-contained when the launcher imports this test.
@@ -75,6 +78,233 @@ Future<void> advanceViewport(WidgetTester t) async {
 }
 
 void main() {
+  test(
+    'map marker prices round to three significant digits and retain currency',
+    () {
+      expect(shortMarkerPrice(r'$1,234,555'), r'$1.23Mil');
+      expect(shortMarkerPrice(r'$234,555'), r'$235K');
+      expect(shortMarkerPrice(r'$4,555 / month'), r'$4.56K');
+      expect(shortMarkerPrice('USD 999,500.00'), 'USD 1Mil');
+      expect(shortMarkerPrice(null), '—');
+      final active = ListingMarkerArt.cluster(2, 'Active');
+      final sold = ListingMarkerArt.cluster(74, 'Sold');
+      expect(
+        active.fill.computeLuminance(),
+        greaterThan(mint.computeLuminance()),
+      );
+      expect(sold.size.width, greaterThan(active.size.width));
+      expect(sold.fill, isNot(active.fill));
+      final highlighted = ListingMarkerArt.cluster(74, 'Sold', selected: true);
+      expect(highlighted.fill, sold.ink);
+      expect(highlighted.ink, sold.fill);
+      expect(ListingMarkerArt.cluster(2, 'Delisted').fill, isNot(sold.fill));
+    },
+  );
+  testWidgets(
+    'test map camera pans, zooms and opens a server cluster without a basemap',
+    (t) async {
+      final calls = <Map<String, dynamic>>[];
+      SharedPreferencesAsyncPlatform.instance =
+          InMemorySharedPreferencesAsync.empty();
+      final paths = <String>[];
+      const selection = {
+        'kind': 'ids',
+        'listingIds': ['member', 'second'],
+      };
+      final state = AppState(
+        mock: false,
+        repository: ApiRepository(
+          ApiClient(
+            baseUrl: 'https://unit.invalid',
+            testBackend: true,
+            transport: MockClient((r) async {
+              paths.add(r.url.path);
+              if (r.method == 'GET') {
+                return page(List.generate(20, (i) => listing('member-$i')));
+              }
+              calls.add(jsonDecode(r.body) as Map<String, dynamic>);
+              return page([
+                {
+                  ...cluster('group'),
+                  'position': {'latitude': 43.67, 'longitude': -79.41},
+                  'count': calls.last['zoom'] >= 12 ? 20 : 35,
+                },
+                if (calls.last['zoom'] >= 12)
+                  {
+                    ...point('single'),
+                    'position': {'latitude': 43.716, 'longitude': -79.39},
+                  },
+              ]);
+            }),
+          ),
+        ),
+      );
+      addTearDown(state.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            appBar: AppBar(title: const Text('Map')),
+            body: PropertyMap(
+              properties: const [],
+              query: const Query(selection: selection),
+              config: const AppConfig(),
+              state: state,
+              schools: false,
+              onOpen: (_) {},
+              onSchoolProperties: (_) {},
+            ),
+          ),
+        ),
+      );
+      await advanceViewport(t);
+      expect(calls, hasLength(1));
+      final routeBarriers = find.byType(ModalBarrier).evaluate().length;
+      final initial = calls.first;
+      await t.tap(find.byTooltip('放大'));
+      await t.pump();
+      await advanceViewport(t);
+      expect(calls.last['zoom'], initial['zoom'] + 1);
+      final zoomBounds = calls.last['bounds'];
+      await t.drag(
+        find.byKey(const Key('coordinate-viewport')),
+        const Offset(85, 40),
+      );
+      await t.pump();
+      await advanceViewport(t);
+      expect(calls.last['bounds'], isNot(zoomBounds));
+      await t.tap(find.byTooltip('回到初始范围'));
+      await t.pump();
+      await advanceViewport(t);
+      expect(calls.last['bounds'], initial['bounds']);
+      for (final body in calls) {
+        expect(body['selection'], selection);
+      }
+      expect(find.text('房源列表 (35)'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('map-marker-group')));
+      await t.pump();
+      await advanceViewport(t);
+      expect(calls.last['zoom'], initial['zoom'] + 2);
+      expect(calls.last['selection'], selection);
+      final box = calls.last['bounds'];
+      expect(
+        (box['northEast']['longitude'] + box['southWest']['longitude']) / 2,
+        closeTo(-79.41, .00001),
+      );
+      expect(find.textContaining('43.670, -79.410'), findsOneWidget);
+      expect(paths.every((p) => p == '/v1/map/listings'), isTrue);
+      expect(find.byType(MapPropertyResults), findsNothing);
+      await t.tap(find.byKey(const ValueKey('map-marker-group')));
+      // Sample the opening spring, not only its final frame.
+      await t.pump();
+      for (var frame = 0; frame < 35; frame++) {
+        await t.pump(const Duration(milliseconds: 16));
+        expect(find.text('Public member-2').hitTestable(), findsNothing);
+      }
+      await t.pumpAndSettle();
+      expect(paths.last, '/v1/map/clusters/group/listings');
+      expect(find.text('Public member-0'), findsOneWidget);
+      expect(find.text('Public member-1'), findsOneWidget);
+      expect(find.text('Public member-2').hitTestable(), findsNothing);
+      final handle = find.byKey(const Key('map-sheet-handle'));
+      ListingMarkerArt artwork(String id) =>
+          t
+                  .widget<CustomPaint>(
+                    find.descendant(
+                      of: find.byKey(ValueKey('map-marker-$id')),
+                      matching: find.byType(CustomPaint),
+                    ),
+                  )
+                  .painter!
+              as ListingMarkerArt;
+      expect(artwork('group').selected, true);
+      expect(artwork('single').selected, false);
+      final compactTop = t.getTopLeft(handle).dy;
+      expect(find.byType(ModalBarrier), findsNWidgets(routeBarriers));
+      final list = find.descendant(
+        of: find.byType(MapPropertyResults),
+        matching: find.byType(CustomScrollView),
+      );
+      await t.scrollUntilVisible(
+        find.text('Public member-19'),
+        300,
+        scrollable: find
+            .descendant(of: list, matching: find.byType(Scrollable))
+            .first,
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Public member-19').hitTestable(), findsOneWidget);
+      expect(t.getTopLeft(handle).dy, closeTo(compactTop, 1));
+      Future<void> holdAndDrag(Finder from, Offset delta) async {
+        final gesture = await t.startGesture(t.getCenter(from));
+        await t.pump(const Duration(milliseconds: 600));
+        await gesture.moveBy(delta);
+        await t.pump();
+        await gesture.up();
+      }
+
+      await holdAndDrag(find.text('Public member-19'), const Offset(0, -460));
+      await t.pumpAndSettle();
+      final expandedTop = t.getTopLeft(handle).dy;
+      expect(expandedTop, closeTo(t.getBottomLeft(find.byType(AppBar)).dy, 1));
+      expect(
+        t.getSize(list).height,
+        lessThan(t.getSize(find.byType(Scaffold)).height),
+      );
+      await t.scrollUntilVisible(
+        find.text('Public member-19'),
+        350,
+        scrollable: find
+            .descendant(of: list, matching: find.byType(Scrollable))
+            .first,
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Public member-19').hitTestable(), findsOneWidget);
+      await holdAndDrag(
+        find.text('Public member-19'),
+        Offset(0, compactTop - expandedTop),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Public member-0').hitTestable(), findsOneWidget);
+      expect(find.text('Public member-2').hitTestable(), findsNothing);
+      expect(t.getTopLeft(handle).dy, closeTo(compactTop, 1));
+      await t.tap(handle);
+      var lastTop = compactTop;
+      for (var frame = 0; frame < 65; frame++) {
+        await t.pump(const Duration(milliseconds: 16));
+        final top = t.getTopLeft(handle).dy;
+        expect(top, inInclusiveRange(expandedTop - .001, lastTop + .001));
+        lastTop = top;
+      }
+      expect(t.getTopLeft(handle).dy, closeTo(expandedTop, 1));
+      await t.tap(handle);
+      var previousTop = expandedTop;
+      for (var frame = 0; frame < 45; frame++) {
+        await t.pump(const Duration(milliseconds: 16));
+        final top = t.getTopLeft(handle).dy;
+        expect(top, inInclusiveRange(previousTop - .01, compactTop + .01));
+        previousTop = top;
+      }
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(handle).dy, closeTo(compactTop, 1));
+      await holdAndDrag(find.text('Public member-0'), const Offset(0, 120));
+      await t.pumpAndSettle();
+      expect(handle, findsNothing);
+      await t.tap(find.byKey(const ValueKey('map-marker-single')));
+      await t.pumpAndSettle();
+      expect(artwork('single').fill, Colors.white);
+      expect(artwork('group').selected, false);
+      await t.tap(find.byKey(const ValueKey('map-marker-group')));
+      await t.pumpAndSettle();
+      expect(artwork('single').selected, false);
+      expect(artwork('group').fill, Colors.white);
+      // The map's own controls remain interactive while the sheet is visible.
+      await t.tap(find.byTooltip('放大'));
+      await t.pump();
+      await advanceViewport(t);
+      expect(calls.last['zoom'], 13);
+      expect(handle, findsOneWidget);
+    },
+  );
   testWidgets(
     'viewport selection preserves exact IDs, WGS84 bounds/zoom and discards stale response',
     (t) async {

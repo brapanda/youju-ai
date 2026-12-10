@@ -30,7 +30,11 @@ flutter:
     - contracts/generative-ui.schema.json
     - assets/config/development.json
     - assets/images/
+    - assets/fonts/Huninn-OFL.txt
   fonts:
+    - family: Huninn
+      fonts:
+        - asset: assets/fonts/Huninn-Regular.ttf
     - family: NotoSansSC
       fonts:
         - asset: assets/fonts/NotoSansSC.ttf

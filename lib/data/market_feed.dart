@@ -38,7 +38,11 @@ class RecommendationSource {
           scope!.any((f) => f.category == p.category && f.kind == p.kind);
     }
     final q = query;
-    if (q == null || q.ids != null || p.locked) return true;
+    // An opaque server selection has already been applied, including rent,
+    // sold and exact IDs. The local Query defaults are not extra filters.
+    if (q == null || q.selection != null || q.ids != null || p.locked) {
+      return true;
+    }
     return (q.category == null || q.category == p.category) &&
         q.kind == p.kind &&
         q.status == p.status;

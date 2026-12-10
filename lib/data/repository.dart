@@ -53,9 +53,12 @@ class ApiRepository implements YoujuRepository {
     if (query.selection == null && query.ids != null && query.ids!.isEmpty) {
       return [];
     }
+    final criteria = await selection(query);
+    final filters = criteria['filters'];
+    final statuses = filters is Map ? filters['statuses'] : null;
     final rows = await client.pages(
       'getListingMap',
-      body: {'selection': await selection(query), ...viewport.toJson()},
+      body: {'selection': criteria, ...viewport.toJson()},
     );
     final result = <ListingMapItem>[];
     for (final row in rows) {
@@ -73,6 +76,11 @@ class ApiRepository implements YoujuRepository {
             latitude: lat,
             longitude: lng,
             count: row['count'] as int,
+            clusterStatus: row.containsKey('listingStatus')
+                ? row['listingStatus'] as String?
+                : statuses is List && statuses.length == 1
+                ? statuses.single as String?
+                : null,
           ),
         );
       } else if (row['kind'] == 'listing') {
@@ -139,6 +147,36 @@ class ApiRepository implements YoujuRepository {
       },
     );
     return _listingBatch(data, cursor);
+  }
+
+  Future<List<Property>> restoreAgentPreview(GuestAgentMessage message) async {
+    final ids = message.previewIds;
+    if (ids != null && ids.isEmpty) return [];
+    final selection = ids == null
+        ? message.savedSelection
+        : {'kind': 'ids', 'listingIds': ids};
+    if (selection == null) return [];
+    final query = Query(selection: selection);
+    final found = <String, Property>{};
+    final cursors = <String>{};
+    String? cursor;
+    do {
+      final page = await searchPage(query, cursor: cursor);
+      for (final p in page.items) {
+        if (ids != null || !p.locked) found[p.id] = p;
+      }
+      if (!page.hasMore || (ids == null && found.length >= 3)) break;
+      cursor = page.nextCursor!;
+      if (!cursors.add(cursor)) {
+        throw const ApiFailure(0, 'INVALID_PAGINATION', '房源预览分页游标重复。');
+      }
+    } while (true);
+    return ids == null
+        ? found.values.take(3).toList()
+        : [
+            for (final id in ids)
+              if (found.containsKey(id)) found[id]!,
+          ];
   }
 
   Future<ListingBatch> modulePage(String id, {String? cursor}) async =>
@@ -329,6 +367,10 @@ class ApiRepository implements YoujuRepository {
       if (q.type != null) 'propertyTypeIds': [q.type],
       if (q.minPrice != null) 'minPrice': q.minPrice!.toStringAsFixed(2),
       if (q.maxPrice != null) 'maxPrice': q.maxPrice!.toStringAsFixed(2),
+      if (q.minPrice != null || q.maxPrice != null) 'currency': 'CAD',
+      if (q.bedroomCounts.isNotEmpty)
+        'bedroomCounts': (q.bedroomCounts.toList()..sort()),
+      if (q.openHouse != null) 'openHouse': q.openHouse,
       if (q.beds > 0) 'minBedrooms': q.beds,
       if (q.baths > 0) 'minBathrooms': q.baths,
       if (q.parking > 0) 'minParkingSpaces': q.parking,
@@ -547,9 +589,11 @@ class DevelopmentRepository implements YoujuRepository {
   @override
   Future<AppConfig> config() async => _configuration ??= await _loadConfig();
   Future<AppConfig> _loadConfig() async {
-    final json = jsonDecode(
-      await rootBundle.loadString('assets/config/development.json'),
-    ) as Map<String, dynamic>;
+    final json =
+        jsonDecode(
+              await rootBundle.loadString('assets/config/development.json'),
+            )
+            as Map<String, dynamic>;
     return AppConfig(
       propertyThreshold: (json['propertyClusterThreshold'] as int).clamp(
         1,
@@ -601,6 +645,8 @@ class DevelopmentRepository implements YoujuRepository {
     final results = catalog.where((p) {
       if (q.ids != null) return q.ids!.contains(p.id);
       if (p.kind != q.kind) return false;
+      // The development catalog has no verified event schedule.
+      if (q.openHouse != null) return false;
       if (q.latitude != null &&
           q.longitude != null &&
           Geolocator.distanceBetween(
@@ -622,6 +668,7 @@ class DevelopmentRepository implements YoujuRepository {
             q.minPrice == null &&
             q.maxPrice == null &&
             q.beds == 0 &&
+            q.bedroomCounts.isEmpty &&
             q.baths == 0 &&
             q.parking == 0 &&
             q.status == 'Active';
@@ -635,6 +682,8 @@ class DevelopmentRepository implements YoujuRepository {
           (q.community == null || p.area.split(' · ').last == q.community) &&
           (q.type == null || p.type == q.type) &&
           p.beds >= q.beds &&
+          (q.bedroomCounts.isEmpty ||
+              q.bedroomCounts.contains(p.beds.clamp(0, 5))) &&
           p.baths >= q.baths &&
           p.parking >= q.parking &&
           (q.minPrice == null || p.price >= q.minPrice!) &&
