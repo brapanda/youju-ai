@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=View Youju API Docs
+Comment=Open the offline HTML API reference built from contracts/openapi.yaml
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc "cd /home/dell/youju-ai-backend-dev && ./view-api-docs.sh"
+Terminal=false
+Categories=Development;

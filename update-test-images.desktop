@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Update Youju Test Images
+Comment=Apply image-link migration and refresh test-only image fixtures
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc "cd /home/dell/youju-ai-backend-dev && ./update_test_images.sh; exec bash"
+Terminal=true
+Categories=Utility;

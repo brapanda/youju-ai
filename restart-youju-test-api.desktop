@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Restart Youju AI Test API
+Comment=Restart only the 127.0.0.1:5011 test API after code changes
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./restart_test_api.sh; exec bash'
+Terminal=true
+Categories=Utility;

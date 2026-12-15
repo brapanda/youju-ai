@@ -1,0 +1,873 @@
+resource,field,type,nullable,max_length,precision,scale,is_key,lookup_name,annotations
+Field,FieldKey,Edm.String,True,14,,,True,,{}
+Field,ResourceName,Edm.String,True,100,,,False,,{}
+Field,FieldName,Edm.String,True,50,,,False,,{}
+Field,DisplayName,Edm.String,True,50,,,False,,{}
+Field,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Field,Definition,Edm.String,True,1000,,,False,,{}
+Field,SimpleDataType,Edm.String,True,50,,,False,,{}
+Field,LookupName,Edm.String,True,75,,,False,,{}
+Field,SuggestedMaxLength,Edm.Int32,True,,5,0,False,,{}
+Field,SuggestedPrecision,Edm.Int32,True,,5,0,False,,{}
+Field,PrimaryKey,Edm.Boolean,True,,,,False,,{}
+Field,Deprecated,Edm.Boolean,True,,,,False,,{}
+Field,FieldStatus,Edm.String,True,25,,,False,,{}
+Field,StatusDate,Edm.DateTimeOffset,True,,,,False,,{}
+Field,ReplacedByFieldKey,Edm.String,True,14,,,False,,{}
+HistoryTransactional,ChangedByMemberKey,Edm.String,True,100,,,False,,{}
+HistoryTransactional,ChangeType,Edm.String,True,,,,False,ChangeType,"{""@RESO.OData.Metadata.LookupName"": ""ChangeType""}"
+HistoryTransactional,ClassName,Edm.String,True,50,,,False,,{}
+HistoryTransactional,FieldKey,Edm.String,True,50,,,False,,{}
+HistoryTransactional,FieldName,Edm.String,True,50,,,False,,{}
+HistoryTransactional,HistoryKey,Edm.String,True,100,,,False,,{}
+HistoryTransactional,HistoryStatus,Edm.String,True,,,,False,HistoryStatus,"{""@RESO.OData.Metadata.LookupName"": ""HistoryStatus""}"
+HistoryTransactional,HistoryTransactionalKey,Edm.String,True,100,,,True,,{}
+HistoryTransactional,ListingKey,Edm.String,True,100,,,False,,{}
+HistoryTransactional,MemberFullName,Edm.String,True,100,,,False,,{}
+HistoryTransactional,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+HistoryTransactional,NewLabel,Edm.String,True,4096,,,False,,{}
+HistoryTransactional,NewValue,Edm.String,True,4096,,,False,,{}
+HistoryTransactional,OriginatingSystemHistoryKey,Edm.String,True,100,,,False,,{}
+HistoryTransactional,OriginatingSystemId,Edm.String,True,25,,,False,,{}
+HistoryTransactional,OriginatingSystemName,Edm.String,True,100,,,False,,{}
+HistoryTransactional,PreviousLabel,Edm.String,True,4096,,,False,,{}
+HistoryTransactional,PreviousValue,Edm.String,True,4096,,,False,,{}
+HistoryTransactional,ResourceName,Edm.String,True,50,,,False,,{}
+HistoryTransactional,ResourceOrdinal,Edm.String,True,25,,,False,,{}
+HistoryTransactional,ResourceRecordKey,Edm.String,True,100,,,False,,{}
+HistoryTransactional,SourceSystemHistoryKey,Edm.String,True,100,,,False,,{}
+HistoryTransactional,SourceSystemId,Edm.String,True,25,,,False,,{}
+HistoryTransactional,SourceSystemName,Edm.String,True,100,,,False,,{}
+HistoryTransactional,StratusWho,Edm.String,True,100,,,False,,{}
+HistoryTransactional,SystemModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Lookup,LookupKey,Edm.String,True,100,,,True,,{}
+Lookup,LookupName,Edm.String,True,75,,,False,,{}
+Lookup,LookupValue,Edm.String,True,100,,,False,,{}
+Lookup,LegacyODataValue,Edm.String,True,100,,,False,,{}
+Lookup,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Lookup,Order,Edm.Int32,True,,5,0,False,,{}
+Lookup,LookupStatus,Edm.String,True,25,,,False,,{}
+Lookup,StatusDate,Edm.DateTimeOffset,True,,,,False,,{}
+Lookup,ReplacedByLookupKey,Edm.String,True,14,,,False,,{}
+Media,ChangedByMemberKey,Edm.String,True,100,,,False,,{}
+Media,ClassName,Edm.String,True,,,,False,ClassName,"{""@RESO.OData.Metadata.LookupName"": ""ClassName""}"
+Media,ImageHeight,Edm.Int32,True,,8,0,False,,{}
+Media,ImageOf,Edm.String,True,,,,False,ImageOf,"{""@RESO.OData.Metadata.LookupName"": ""ImageOf""}"
+Media,ImageSizeDescription,Edm.String,True,,,,False,ImageSizeDescription,"{""@RESO.OData.Metadata.LookupName"": ""ImageSizeDescription""}"
+Media,ImageWidth,Edm.Int32,True,,8,0,False,,{}
+Media,LongDescription,Edm.String,True,1024,,,False,,{}
+Media,MediaCategory,Edm.String,True,,,,False,MediaCategory,"{""@RESO.OData.Metadata.LookupName"": ""MediaCategory""}"
+Media,MediaHTML,Edm.String,True,8500,,,False,,{}
+Media,MediaKey,Edm.String,True,100,,,True,,{}
+Media,MediaModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Media,MediaObjectID,Edm.String,True,255,,,False,,{}
+Media,MediaStatus,Edm.String,True,,,,False,MediaStatus,"{""@RESO.OData.Metadata.LookupName"": ""MediaStatus""}"
+Media,MediaType,Edm.String,True,,,,False,MediaType,"{""@RESO.OData.Metadata.LookupName"": ""MediaType""}"
+Media,MediaURL,Edm.String,True,8000,,,False,,{}
+Media,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Media,Order,Edm.Int32,True,,4,0,False,,{}
+Media,OriginalMediaName,Edm.String,True,100,,,False,,{}
+Media,OriginatingSystemID,Edm.String,True,25,,,False,,{}
+Media,OriginatingSystemMediaKey,Edm.String,True,255,,,False,,{}
+Media,OriginatingSystemName,Edm.String,True,255,,,False,,{}
+Media,Permission,Edm.String,True,,,,False,Permission,"{""@RESO.OData.Metadata.LookupName"": ""Permission""}"
+Media,PreferredPhotoYN,Edm.Boolean,True,,,,False,,{}
+Media,ResourceName,Edm.String,True,,,,False,ResourceName,"{""@RESO.OData.Metadata.LookupName"": ""ResourceName""}"
+Media,ResourceRecordKey,Edm.String,True,255,,,False,,{}
+Media,ShortDescription,Edm.String,True,50,,,False,,{}
+Media,SourceSystemID,Edm.String,True,25,,,False,,{}
+Media,SourceSystemMediaKey,Edm.String,True,255,,,False,,{}
+Media,SourceSystemName,Edm.String,True,255,,,False,,{}
+Media,SystemModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Media,Property,us.ampre.webapi.Property,True,,,,False,,{}
+Member,AORMemberId,Edm.String,True,100,,,False,,{}
+Member,AreasServed,Edm.String,True,1024,,,False,,{}
+Member,BrokerInCharge,Edm.Boolean,True,,,,False,,{}
+Member,Commercial,Edm.String,True,255,,,False,,{}
+Member,CompanyID,Edm.String,True,255,,,False,,{}
+Member,CompanyName,Edm.String,True,255,,,False,,{}
+Member,Comptroller,Edm.String,True,255,,,False,,{}
+Member,DisplayAddr,Edm.String,True,255,,,False,,{}
+Member,EmployerID,Edm.String,True,255,,,False,,{}
+Member,Gender,Edm.String,True,255,,,False,,{}
+Member,MainOfficeKey,Edm.String,True,255,,,False,,{}
+Member,Manager,Edm.String,True,100,,,False,,{}
+Member,ManagerInCharge,Edm.Boolean,True,,,,False,,{}
+Member,Member800Phone,Edm.String,True,255,,,False,,{}
+Member,MemberAddress1,Edm.String,True,50,,,False,,{}
+Member,MemberAORkey,Edm.String,True,255,,,False,,{}
+Member,MemberBio,Edm.String,True,5000,,,False,,{}
+Member,MemberBranchCode,Edm.String,True,25,,,False,,{}
+Member,MemberBrokerCode,Edm.String,True,25,,,False,,{}
+Member,MemberCity,Edm.String,True,50,,,False,,{}
+Member,MemberDesignation,Edm.String,True,,,,False,MemberDesignation,"{""@RESO.OData.Metadata.LookupName"": ""MemberDesignation""}"
+Member,MemberDisplayName,Edm.String,True,150,,,False,,{}
+Member,MemberEmail,Edm.String,True,80,,,False,,{}
+Member,MemberFax,Edm.String,True,16,,,False,,{}
+Member,MemberFirstName,Edm.String,True,50,,,False,,{}
+Member,MemberFullName,Edm.String,True,150,,,False,,{}
+Member,MemberHomePhone,Edm.String,True,16,,,False,,{}
+Member,MemberInstagram,Edm.String,True,2000,,,False,,{}
+Member,MemberKey,Edm.String,True,255,,,True,,{}
+Member,MemberLanguages,Edm.String,True,,,,False,Languages,"{""@RESO.OData.Metadata.LookupName"": ""Languages""}"
+Member,MemberLastName,Edm.String,True,50,,,False,,{}
+Member,MemberLegacyAORkey,Edm.String,True,255,,,False,,{}
+Member,MemberLegacyKey,Edm.String,True,255,,,False,,{}
+Member,MemberLegacyNationalAssociationId,Edm.String,True,25,,,False,,{}
+Member,MemberLegalName,Edm.String,True,150,,,False,,{}
+Member,MemberLoginId,Edm.String,True,25,,,False,,{}
+Member,MemberMiddleName,Edm.String,True,50,,,False,,{}
+Member,MemberMlsId,Edm.String,True,25,,,False,,{}
+Member,MemberMobilePhone,Edm.String,True,16,,,False,,{}
+Member,MemberNationalAssociationId,Edm.String,True,25,,,False,,{}
+Member,MemberOtherPhone,Edm.String,True,,,,False,,{}
+Member,MemberPostalCode,Edm.String,True,10,,,False,,{}
+Member,MemberPostalCodePlus4,Edm.String,True,4,,,False,,{}
+Member,MemberPreferredPhone,Edm.String,True,16,,,False,,{}
+Member,MemberPreferredPhoneExt,Edm.String,True,10,,,False,,{}
+Member,MemberSpecialty,Edm.String,True,,,,False,Specialty,"{""@RESO.OData.Metadata.LookupName"": ""Specialty""}"
+Member,MemberStateLicense,Edm.String,True,50,,,False,,{}
+Member,MemberStateOrProvince,Edm.String,True,,,,False,StateOrProvince,"{""@RESO.OData.Metadata.LookupName"": ""StateOrProvince""}"
+Member,MemberStatus,Edm.String,True,,,,False,MemberStatus,"{""@RESO.OData.Metadata.LookupName"": ""MemberStatus""}"
+Member,MemberType,Edm.String,True,,,,False,MemberType,"{""@RESO.OData.Metadata.LookupName"": ""MemberType""}"
+Member,MemberTypeCode,Edm.String,True,100,,,False,,{}
+Member,MemberTypeDesc,Edm.String,True,,,,False,MemberTypeDesc,"{""@RESO.OData.Metadata.LookupName"": ""MemberTypeDesc""}"
+Member,MemberYouTube,Edm.String,True,2000,,,False,,{}
+Member,MLSChoice,Edm.String,True,,,,False,MLSChoice,"{""@RESO.OData.Metadata.LookupName"": ""MLSChoice""}"
+Member,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Member,NonPropTxLockboxUserBoard,Edm.String,True,25,,,False,,{}
+Member,NonPropTxLockboxUserBorEmail,Edm.String,True,50,,,False,,{}
+Member,NonPropTxLockboxUserBorMobile,Edm.String,True,25,,,False,,{}
+Member,NonPropTxLockboxUserBorName,Edm.String,True,75,,,False,,{}
+Member,NonPropTxLockboxUserOfficeName,Edm.String,True,75,,,False,,{}
+Member,OfficeKey,Edm.String,True,255,,,False,,{}
+Member,OfficeMlsId,Edm.String,True,25,,,False,,{}
+Member,OriginatingSystemID,Edm.String,True,25,,,False,,{}
+Member,OriginatingSystemMemberKey,Edm.String,True,255,,,False,,{}
+Member,OriginatingSystemName,Edm.String,True,255,,,False,,{}
+Member,PhotosChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Member,PrintViewPhone,Edm.String,True,50,,,False,,{}
+Member,Qualifier,Edm.String,True,255,,,False,,{}
+Member,SETimestamp,Edm.String,True,255,,,False,,{}
+Member,SocialMediaWebsiteUrlOrId,Edm.String,True,1024,,,False,,{}
+Member,SourceSystemID,Edm.String,True,25,,,False,,{}
+Member,SourceSystemMemberKey,Edm.String,True,255,,,False,,{}
+Member,SourceSystemName,Edm.String,True,255,,,False,,{}
+Member,Status,Edm.String,True,100,,,False,,{}
+Member,TorontoMLSName,Edm.String,True,255,,,False,,{}
+Member,TradeName,Edm.String,True,255,,,False,,{}
+Member,UID,Edm.String,True,100,,,False,,{}
+Member,WebFacebook,Edm.String,True,255,,,False,,{}
+Member,WebLinkedIn,Edm.String,True,255,,,False,,{}
+Member,WebTwitter,Edm.String,True,255,,,False,,{}
+MemberRole,MemberRoleKey,Edm.String,True,20,,,True,,{}
+MemberRole,MemberKey,Edm.String,True,100,,,False,,{}
+MemberRole,RoleName,Edm.String,True,50,,,False,,{}
+MemberRole,Role,Edm.String,True,50,,,False,,{}
+MemberRole,DataSource,Edm.String,True,20,,,False,,{}
+MemberRole,CreateDate,Edm.DateTimeOffset,True,,,,False,,{}
+MemberRole,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Office,Abbrev,Edm.String,True,255,,,False,,{}
+Office,AppointmentURL,Edm.String,True,500,,,False,,{}
+Office,BranchCode,Edm.String,True,255,,,False,,{}
+Office,BrokerCode,Edm.String,True,255,,,False,,{}
+Office,CompanyID,Edm.String,True,255,,,False,,{}
+Office,Country,Edm.String,True,255,,,False,,{}
+Office,DDFCREAID,Edm.String,True,255,,,False,,{}
+Office,Dist,Edm.String,True,255,,,False,,{}
+Office,FirmKey,Edm.String,True,255,,,False,,{}
+Office,Franchisor,Edm.String,True,255,,,False,,{}
+Office,IDX,Edm.String,True,255,,,False,,{}
+Office,IDXDTS,Edm.String,True,255,,,False,,{}
+Office,IDXOfficeParticipationYN,Edm.Boolean,True,,,,False,,{}
+Office,MainOfficeKey,Edm.String,True,255,,,False,,{}
+Office,MainOfficeMlsId,Edm.String,True,25,,,False,,{}
+Office,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Office,MuCode,Edm.String,True,255,,,False,,{}
+Office,Municipality,Edm.String,True,255,,,False,,{}
+Office,Office800Phone,Edm.String,True,255,,,False,,{}
+Office,OfficeAddress1,Edm.String,True,50,,,False,,{}
+Office,OfficeAddress2,Edm.String,True,50,,,False,,{}
+Office,OfficeAORkey,Edm.String,True,255,,,False,,{}
+Office,OfficeBrokerKey,Edm.String,True,255,,,False,,{}
+Office,OfficeCity,Edm.String,True,50,,,False,,{}
+Office,OfficeEmail,Edm.String,True,80,,,False,,{}
+Office,OfficeEmail2,Edm.String,True,255,,,False,,{}
+Office,OfficeFax,Edm.String,True,16,,,False,,{}
+Office,OfficeFax2,Edm.String,True,255,,,False,,{}
+Office,OfficeKey,Edm.String,True,255,,,True,,{}
+Office,OfficeLegacyAORkey,Edm.String,True,255,,,False,,{}
+Office,OfficeManagerKey,Edm.String,True,255,,,False,,{}
+Office,OfficeMlsId,Edm.String,True,25,,,False,,{}
+Office,OfficeName,Edm.String,True,255,,,False,,{}
+Office,OfficeNationalAssociationId,Edm.String,True,25,,,False,,{}
+Office,OfficePhone,Edm.String,True,16,,,False,,{}
+Office,OfficePhone2,Edm.String,True,255,,,False,,{}
+Office,OfficePhoneExt,Edm.String,True,10,,,False,,{}
+Office,OfficePostalCode,Edm.String,True,10,,,False,,{}
+Office,OfficePostalCodePlus4,Edm.String,True,4,,,False,,{}
+Office,OfficeStateOrProvince,Edm.String,True,,,,False,StateOrProvince,"{""@RESO.OData.Metadata.LookupName"": ""StateOrProvince""}"
+Office,OfficeStatus,Edm.String,True,,,,False,OfficeStatus,"{""@RESO.OData.Metadata.LookupName"": ""OfficeStatus""}"
+Office,OfficeType,Edm.String,True,,,,False,OfficeType,"{""@RESO.OData.Metadata.LookupName"": ""OfficeType""}"
+Office,OriginatingSystemID,Edm.String,True,25,,,False,,{}
+Office,OriginatingSystemName,Edm.String,True,255,,,False,,{}
+Office,OriginatingSystemOfficeKey,Edm.String,True,255,,,False,,{}
+Office,PhotosChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Office,Qualifier,Edm.String,True,255,,,False,,{}
+Office,ShippingNote,Edm.String,True,255,,,False,,{}
+Office,SourceSystemID,Edm.String,True,25,,,False,,{}
+Office,SourceSystemName,Edm.String,True,255,,,False,,{}
+Office,SourceSystemOfficeKey,Edm.String,True,255,,,False,,{}
+Office,Status,Edm.String,True,255,,,False,,{}
+Office,WebFacebook,Edm.String,True,255,,,False,,{}
+Office,WebLinkedIn,Edm.String,True,255,,,False,,{}
+Office,Website,Edm.String,True,255,,,False,,{}
+Office,WebTwitter,Edm.String,True,255,,,False,,{}
+OpenHouse,ListingKey,Edm.String,True,255,,,False,,{}
+OpenHouse,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+OpenHouse,OpenHouseDate,Edm.Date,True,,,,False,,{}
+OpenHouse,OpenHouseEndTime,Edm.DateTimeOffset,True,,,,False,,{}
+OpenHouse,OpenHouseFormat,Edm.String,True,,,,False,OpenHouseFormat,"{""@RESO.OData.Metadata.LookupName"": ""OpenHouseFormat""}"
+OpenHouse,OpenHouseId,Edm.String,True,255,,,False,,{}
+OpenHouse,OpenHouseKey,Edm.String,True,255,,,True,,{}
+OpenHouse,OpenHouseRemarks,Edm.String,True,500,,,False,,{}
+OpenHouse,OpenHouseStartTime,Edm.DateTimeOffset,True,,,,False,,{}
+OpenHouse,OpenHouseStatus,Edm.String,True,,,,False,OpenHouseStatus,"{""@RESO.OData.Metadata.LookupName"": ""OpenHouseStatus""}"
+OpenHouse,OpenHouseType,Edm.String,True,,,,False,OpenHouseType,"{""@RESO.OData.Metadata.LookupName"": ""OpenHouseType""}"
+OpenHouse,OpenHouseURL,Edm.String,True,1024,,,False,,{}
+OpenHouse,OriginalEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+OpenHouse,OriginatingSystemID,Edm.String,True,25,,,False,,{}
+OpenHouse,OriginatingSystemKey,Edm.String,True,255,,,False,,{}
+OpenHouse,Property,us.ampre.webapi.Property,True,,,,False,,{}
+Property,AboveGradeFinishedArea,Edm.Double,True,,999999,17,False,,{}
+Property,AboveGradeFinishedAreaSource,Edm.String,True,,,,False,AreaSource,"{""@RESO.OData.Metadata.LookupName"": ""AreaSource""}"
+Property,AboveGradeFinishedAreaSourceOther,Edm.String,True,,,,False,,{}
+Property,AboveGradeFinishedAreaUnits,Edm.String,True,,,,False,AreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""AreaUnits""}"
+Property,AccessibilityFeatures,Edm.String,True,,,,False,AccessibilityFeatures,"{""@RESO.OData.Metadata.LookupName"": ""AccessibilityFeatures""}"
+Property,AccessToProperty,Edm.String,True,,,,False,AccessToProperty,"{""@RESO.OData.Metadata.LookupName"": ""AccessToProperty""}"
+Property,AddChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,AdditionalMonthlyFee,Edm.Double,True,,50,17,False,,{}
+Property,AdditionalMonthlyFeeFrequency,Edm.String,True,,,,False,AdditionalMonthlyFeeFrequency,"{""@RESO.OData.Metadata.LookupName"": ""AdditionalMonthlyFeeFrequency""}"
+Property,AdditionalPicturesUrl,Edm.String,True,200,,,False,,{}
+Property,AdjustedHSTRebateYN,Edm.Boolean,True,,,,False,,{}
+Property,AlternateFeatureSheet,Edm.String,True,200,,,False,,{}
+Property,AlternativePower,Edm.String,True,,,,False,AlternativePower,"{""@RESO.OData.Metadata.LookupName"": ""AlternativePower""}"
+Property,Amps,Edm.Int32,True,,100,0,False,,{}
+Property,ApartmentNumber,Edm.String,True,100,,,False,,{}
+Property,ApproximateAge,Edm.String,True,,,,False,ApproximateAge,"{""@RESO.OData.Metadata.LookupName"": ""ApproximateAge""}"
+Property,ArchitecturalStyle,Edm.String,True,,,,False,ArchitecturalStyle,"{""@RESO.OData.Metadata.LookupName"": ""ArchitecturalStyle""}"
+Property,AssessmentYear,Edm.Int32,True,,50,0,False,,{}
+Property,AssignmentYN,Edm.Boolean,True,,,,False,,{}
+Property,AssociationAmenities,Edm.String,True,,,,False,AssociationAmenities,"{""@RESO.OData.Metadata.LookupName"": ""AssociationAmenities""}"
+Property,AssociationFee,Edm.Double,True,,14,17,False,,{}
+Property,AssociationFeeFrequency,Edm.String,True,,,,False,FeeFrequency,"{""@RESO.OData.Metadata.LookupName"": ""FeeFrequency""}"
+Property,AssociationFeeIncludes,Edm.String,True,,,,False,AssociationFeeIncludes,"{""@RESO.OData.Metadata.LookupName"": ""AssociationFeeIncludes""}"
+Property,AssociationName,Edm.String,True,50,,,False,,{}
+Property,AssociationYN,Edm.Boolean,True,,,,False,,{}
+Property,AttachedGarageYN,Edm.Boolean,True,,,,False,,{}
+Property,BackOnMarketEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,BalconyType,Edm.String,True,,,,False,BalconyType,"{""@RESO.OData.Metadata.LookupName"": ""BalconyType""}"
+Property,Basement,Edm.String,True,,,,False,Basement,"{""@RESO.OData.Metadata.LookupName"": ""Basement""}"
+Property,BasementYN,Edm.Boolean,True,,,,False,,{}
+Property,BathroomsTotalInteger,Edm.Int32,True,,3,0,False,,{}
+Property,BaySizeLengthFeet,Edm.Int32,True,,4,0,False,,{}
+Property,BaySizeLengthInches,Edm.Int32,True,,4,0,False,,{}
+Property,BaySizeWidthFeet,Edm.Int32,True,,4,0,False,,{}
+Property,BaySizeWidthInches,Edm.Int32,True,,4,0,False,,{}
+Property,BedroomsAboveGrade,Edm.Int32,True,,3,0,False,,{}
+Property,BedroomsBelowGrade,Edm.Int32,True,,3,0,False,,{}
+Property,BedroomsTotal,Edm.Int32,True,,3,0,False,,{}
+Property,BelowGradeFinishedArea,Edm.Double,True,,14,17,False,,{}
+Property,BelowGradeFinishedAreaSource,Edm.String,True,,,,False,AreaSource,"{""@RESO.OData.Metadata.LookupName"": ""AreaSource""}"
+Property,BelowGradeFinishedAreaUnits,Edm.String,True,,,,False,AreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""AreaUnits""}"
+Property,BoardPropertyType,Edm.String,True,,,,False,BoardPropertyType,"{""@RESO.OData.Metadata.LookupName"": ""BoardPropertyType""}"
+Property,BrokerFaxNumber,Edm.String,True,100,,,False,,{}
+Property,BuilderName,Edm.String,True,50,,,False,,{}
+Property,BuildingAreaSource,Edm.String,True,,,,False,AreaSource,"{""@RESO.OData.Metadata.LookupName"": ""AreaSource""}"
+Property,BuildingAreaTotal,Edm.Double,True,,14,17,False,,{}
+Property,BuildingAreaUnits,Edm.String,True,,,,False,AreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""AreaUnits""}"
+Property,BuildingName,Edm.String,True,100,,,False,,{}
+Property,BusinessName,Edm.String,True,255,,,False,,{}
+Property,BusinessType,Edm.String,True,,,,False,BusinessType,"{""@RESO.OData.Metadata.LookupName"": ""BusinessType""}"
+Property,BuyerAgentFullName,Edm.String,True,150,,,False,,{}
+Property,BuyerAgentKey,Edm.String,True,255,,,False,,{}
+Property,BuyerOfficeKey,Edm.String,True,255,,,False,,{}
+Property,BuyerOfficeName,Edm.String,True,255,,,False,,{}
+Property,BuyOptionYN,Edm.Boolean,True,,,,False,,{}
+Property,CableYNA,Edm.String,True,,,,False,YesNoAvailable,"{""@RESO.OData.Metadata.LookupName"": ""YesNoAvailable""}"
+Property,CarportSpaces,Edm.Double,True,,14,17,False,,{}
+Property,CDOMReplication,Edm.Int32,True,,9999,0,False,,{}
+Property,CDOMReplicationDate,Edm.Date,True,,,,False,,{}
+Property,CDOMReplicationIncreasingYN,Edm.Boolean,True,,,,False,,{}
+Property,CentralVacuumYN,Edm.Boolean,True,,,,False,,{}
+Property,ChangedByMemberKey,Edm.String,True,100,,,False,,{}
+Property,ChannelName,Edm.String,True,40,,,False,,{}
+Property,ChattelsYN,Edm.Boolean,True,,,,False,,{}
+Property,City,Edm.String,True,,,,False,City,"{""@RESO.OData.Metadata.LookupName"": ""City""}"
+Property,CityCode,Edm.String,True,,,,False,CityCode,"{""@RESO.OData.Metadata.LookupName"": ""CityCode""}"
+Property,CityRegion,Edm.String,True,150,,,False,,{}
+Property,CityRegionCode,Edm.String,True,,,,False,CityRegionCode,"{""@RESO.OData.Metadata.LookupName"": ""CityRegionCode""}"
+Property,ClearHeightFeet,Edm.Int32,True,,4,0,False,,{}
+Property,ClearHeightInches,Edm.Int32,True,,4,0,False,,{}
+Property,CloseDate,Edm.Date,True,,,,False,,{}
+Property,CloseDateHold,Edm.Date,True,,,,False,,{}
+Property,ClosePrice,Edm.Double,True,,14,17,False,,{}
+Property,ClosePriceHold,Edm.Double,True,,14,17,False,,{}
+Property,ClosePriceRebateAdjusted,Edm.Double,True,,14,17,False,,{}
+Property,CoBuyerAgent3Email,Edm.String,True,255,,,False,,{}
+Property,CoBuyerAgent3FullName,Edm.String,True,255,,,False,,{}
+Property,CoBuyerAgent3PreferredPhone,Edm.String,True,16,,,False,,{}
+Property,CoBuyerAgent4Email,Edm.String,True,255,,,False,,{}
+Property,CoBuyerAgent4FullName,Edm.String,True,255,,,False,,{}
+Property,CoBuyerAgent4PreferredPhone,Edm.String,True,16,,,False,,{}
+Property,CoBuyerAgentEmail,Edm.String,True,80,,,False,,{}
+Property,CoBuyerAgentFullName,Edm.String,True,150,,,False,,{}
+Property,CoBuyerAgentKey,Edm.String,True,255,,,False,,{}
+Property,CoBuyerAgentKey3,Edm.String,True,255,,,False,,{}
+Property,CoBuyerAgentKey4,Edm.String,True,255,,,False,,{}
+Property,CoBuyerAgentPreferredPhone,Edm.String,True,16,,,False,,{}
+Property,CoBuyerOfficeKey,Edm.String,True,255,,,False,,{}
+Property,CoBuyerOfficeKey3,Edm.String,True,255,,,False,,{}
+Property,CoBuyerOfficeKey4,Edm.String,True,255,,,False,,{}
+Property,CoBuyerOfficeName,Edm.String,True,255,,,False,,{}
+Property,CoBuyerOfficeName3,Edm.String,True,255,,,False,,{}
+Property,CoBuyerOfficeName4,Edm.String,True,155,,,False,,{}
+Property,CoListAgent3Email,Edm.String,True,80,,,False,,{}
+Property,CoListAgent3FullName,Edm.String,True,255,,,False,,{}
+Property,CoListAgent3Key,Edm.String,True,255,,,False,,{}
+Property,CoListAgent3PreferredPhone,Edm.String,True,16,,,False,,{}
+Property,CoListAgent4Email,Edm.String,True,80,,,False,,{}
+Property,CoListAgent4FullName,Edm.String,True,255,,,False,,{}
+Property,CoListAgent4Key,Edm.String,True,255,,,False,,{}
+Property,CoListAgent4PreferredPhone,Edm.String,True,16,,,False,,{}
+Property,CoListAgentAOR,Edm.String,True,,,,False,AOR,"{""@RESO.OData.Metadata.LookupName"": ""AOR""}"
+Property,CoListAgentDirectPhone,Edm.String,True,16,,,False,,{}
+Property,CoListAgentEmail,Edm.String,True,80,,,False,,{}
+Property,CoListAgentFullName,Edm.String,True,150,,,False,,{}
+Property,CoListAgentKey,Edm.String,True,255,,,False,,{}
+Property,CoListAgentPreferredPhone,Edm.String,True,16,,,False,,{}
+Property,CoListOfficeKey,Edm.String,True,255,,,False,,{}
+Property,CoListOfficeKey3,Edm.String,True,255,,,False,,{}
+Property,CoListOfficeKey4,Edm.String,True,255,,,False,,{}
+Property,CoListOfficeName,Edm.String,True,255,,,False,,{}
+Property,CoListOfficeName3,Edm.String,True,255,,,False,,{}
+Property,CoListOfficeName4,Edm.String,True,255,,,False,,{}
+Property,CoListOfficePhone,Edm.String,True,16,,,False,,{}
+Property,CommercialCondoFee,Edm.Double,True,,50,17,False,,{}
+Property,CommercialCondoFeeFrequency,Edm.String,True,,,,False,CommercialCondoFeeFrequency,"{""@RESO.OData.Metadata.LookupName"": ""CommercialCondoFeeFrequency""}"
+Property,CommonAreaUpcharge,Edm.Int32,True,,50,0,False,,{}
+Property,CommunityFeatures,Edm.String,True,,,,False,CommunityFeatures,"{""@RESO.OData.Metadata.LookupName"": ""CommunityFeatures""}"
+Property,ConditionalExpiryDate,Edm.Date,True,,,,False,,{}
+Property,ConditionOfSale,Edm.String,True,100,,,False,,{}
+Property,CondoCorpNumber,Edm.Int32,True,,50,0,False,,{}
+Property,ConstructionMaterials,Edm.String,True,,,,False,ConstructionMaterials,"{""@RESO.OData.Metadata.LookupName"": ""ConstructionMaterials""}"
+Property,ContactAfterExpiryYN,Edm.Boolean,True,,,,False,,{}
+Property,ContractStatus,Edm.String,True,,,,False,ContractStatus,"{""@RESO.OData.Metadata.LookupName"": ""ContractStatus""}"
+Property,Cooling,Edm.String,True,,,,False,Cooling,"{""@RESO.OData.Metadata.LookupName"": ""Cooling""}"
+Property,CoolingYN,Edm.Boolean,True,,,,False,,{}
+Property,Country,Edm.String,True,,,,False,Country,"{""@RESO.OData.Metadata.LookupName"": ""Country""}"
+Property,CountyOrParish,Edm.String,True,,,,False,CountyOrParish,"{""@RESO.OData.Metadata.LookupName"": ""CountyOrParish""}"
+Property,CountyOrParishCode,Edm.String,True,,,,False,CountyOrParishCode,"{""@RESO.OData.Metadata.LookupName"": ""CountyOrParishCode""}"
+Property,CoveredSpaces,Edm.Double,True,,14,17,False,,{}
+Property,CraneYN,Edm.Boolean,True,,,,False,,{}
+Property,CreateDate,Edm.DateTimeOffset,True,,,,False,,{}
+Property,CreatedInAmp,Edm.Boolean,True,,,,False,,{}
+Property,CreditCheckYN,Edm.Boolean,True,,,,False,,{}
+Property,CrossStreet,Edm.String,True,1024,,,False,,{}
+Property,CumulativeDaysOnMarket,Edm.Int32,True,,4,0,False,,{}
+Property,DaysOnMarket,Edm.Int32,True,,4,0,False,,{}
+Property,DDFYN,Edm.Boolean,True,,,,False,,{}
+Property,DealFellThroughEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,DenFamilyroomYN,Edm.Boolean,True,,,,False,,{}
+Property,DepositRequired,Edm.Boolean,True,,,,False,,{}
+Property,DevelopmentChargesPaid,Edm.String,True,,,,False,DevelopmentChargesPaid,"{""@RESO.OData.Metadata.LookupName"": ""DevelopmentChargesPaid""}"
+Property,DirectionFaces,Edm.String,True,,,,False,DirectionFaces,"{""@RESO.OData.Metadata.LookupName"": ""DirectionFaces""}"
+Property,Directions,Edm.String,True,1024,,,False,,{}
+Property,DirectloadYN,Edm.Boolean,True,,,,False,,{}
+Property,DiscloseAfterClosingDate,Edm.String,True,100,,,False,,{}
+Property,Disclosures,Edm.String,True,,,,False,Disclosures,"{""@RESO.OData.Metadata.LookupName"": ""Disclosures""}"
+Property,DockingType,Edm.String,True,,,,False,DockingType,"{""@RESO.OData.Metadata.LookupName"": ""DockingType""}"
+Property,DocumentsChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,DOMReplication,Edm.Int32,True,,9999,0,False,,{}
+Property,DOMReplicationDate,Edm.Date,True,,,,False,,{}
+Property,DOMReplicationIncreasingYN,Edm.Boolean,True,,,,False,,{}
+Property,DoNotDiscloseUntilClosingYN,Edm.Boolean,True,,,,False,,{}
+Property,DoubleManShippingDoors,Edm.Int32,True,,3,0,False,,{}
+Property,DoubleManShippingDoorsHeightFeet,Edm.Int32,True,,3,0,False,,{}
+Property,DoubleManShippingDoorsHeightInches,Edm.Int32,True,,3,0,False,,{}
+Property,DoubleManShippingDoorsWidthFeet,Edm.Int32,True,,3,0,False,,{}
+Property,DoubleManShippingDoorsWidthInches,Edm.Int32,True,,3,0,False,,{}
+Property,DraftKey,Edm.String,True,50,,,False,,{}
+Property,DriveInLevelShippingDoors,Edm.Int32,True,,3,0,False,,{}
+Property,DriveInLevelShippingDoorsHeightFeet,Edm.Int32,True,,3,0,False,,{}
+Property,DriveInLevelShippingDoorsHeightInches,Edm.Int32,True,,3,0,False,,{}
+Property,DriveInLevelShippingDoorsWidthFeet,Edm.Int32,True,,3,0,False,,{}
+Property,DriveInLevelShippingDoorsWidthInches,Edm.Int32,True,,3,0,False,,{}
+Property,DuplicateListingYN,Edm.Boolean,True,,,,False,,{}
+Property,DuplicateOfListingKey,Edm.String,True,100,,,False,,{}
+Property,ElectricExpense,Edm.Double,True,,14,17,False,,{}
+Property,ElectricOnPropertyYN,Edm.Boolean,True,,,,False,,{}
+Property,ElectricYNA,Edm.String,True,,,,False,YesNoAvailable,"{""@RESO.OData.Metadata.LookupName"": ""YesNoAvailable""}"
+Property,ElevatorType,Edm.String,True,,,,False,ElevatorType,"{""@RESO.OData.Metadata.LookupName"": ""ElevatorType""}"
+Property,ElevatorYN,Edm.Boolean,True,,,,False,,{}
+Property,EmploymentLetterYN,Edm.Boolean,True,,,,False,,{}
+Property,EnergyCertificate,Edm.Boolean,True,,,,False,,{}
+Property,EnsuiteLaundryYN,Edm.Boolean,True,,,,False,,{}
+Property,EscapeClauseHours,Edm.String,True,100,,,False,,{}
+Property,EscapeClauseYN,Edm.Boolean,True,,,,False,,{}
+Property,EstimatedInventoryValueAtCost,Edm.Double,True,,50,17,False,,{}
+Property,Exclusions,Edm.String,True,1024,,,False,,{}
+Property,ExerciseRoomGym,Edm.String,True,,,,False,ExerciseRoomGym,"{""@RESO.OData.Metadata.LookupName"": ""ExerciseRoomGym""}"
+Property,Expenses,Edm.String,True,,,,False,Expenses,"{""@RESO.OData.Metadata.LookupName"": ""Expenses""}"
+Property,ExpirationDate,Edm.Date,True,,,,False,,{}
+Property,Exposure,Edm.String,True,,,,False,Exposure,"{""@RESO.OData.Metadata.LookupName"": ""Exposure""}"
+Property,ExtensionEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,ExteriorFeatures,Edm.String,True,,,,False,ExteriorFeatures,"{""@RESO.OData.Metadata.LookupName"": ""ExteriorFeatures""}"
+Property,FarmFeatures,Edm.String,True,,,,False,FarmFeatures,"{""@RESO.OData.Metadata.LookupName"": ""FarmFeatures""}"
+Property,FarmType,Edm.String,True,,,,False,FarmType,"{""@RESO.OData.Metadata.LookupName"": ""FarmType""}"
+Property,FinancialStatementAvailableYN,Edm.Boolean,True,,,,False,,{}
+Property,FireplaceFeatures,Edm.String,True,,,,False,FireplaceFeatures,"{""@RESO.OData.Metadata.LookupName"": ""FireplaceFeatures""}"
+Property,FireplacesTotal,Edm.Int32,True,,3,0,False,,{}
+Property,FireplaceYN,Edm.Boolean,True,,,,False,,{}
+Property,FoundationDetails,Edm.String,True,,,,False,FoundationDetails,"{""@RESO.OData.Metadata.LookupName"": ""FoundationDetails""}"
+Property,FractionalOwnershipYN,Edm.Boolean,True,,,,False,,{}
+Property,FranchiseYN,Edm.Boolean,True,,,,False,,{}
+Property,FreestandingYN,Edm.Boolean,True,,,,False,,{}
+Property,FrontageLength,Edm.String,True,255,,,False,,{}
+Property,Furnished,Edm.String,True,,,,False,Furnished,"{""@RESO.OData.Metadata.LookupName"": ""Furnished""}"
+Property,GarageParkingSpaces,Edm.String,True,100,,,False,,{}
+Property,GarageType,Edm.String,True,,,,False,GarageType,"{""@RESO.OData.Metadata.LookupName"": ""GarageType""}"
+Property,GarageYN,Edm.Boolean,True,,,,False,,{}
+Property,GasYNA,Edm.String,True,,,,False,YesNoAvailable,"{""@RESO.OData.Metadata.LookupName"": ""YesNoAvailable""}"
+Property,GeoCodeSyndication,Edm.Boolean,True,,,,False,,{}
+Property,GeoLocationType,Edm.String,True,50,,,False,,{}
+Property,GeoMovement,Edm.Double,True,,999999,17,False,,{}
+Property,GeoSource,Edm.String,True,50,,,False,,{}
+Property,GradeLevelShippingDoors,Edm.Int32,True,,3,0,False,,{}
+Property,GradeLevelShippingDoorsHeightFeet,Edm.Int32,True,,3,0,False,,{}
+Property,GradeLevelShippingDoorsHeightInches,Edm.Int32,True,,3,0,False,,{}
+Property,GradeLevelShippingDoorsWidthFeet,Edm.Int32,True,,3,0,False,,{}
+Property,GradeLevelShippingDoorsWidthInches,Edm.Int32,True,,3,0,False,,{}
+Property,GreenCertificationLevel,Edm.String,True,100,,,False,,{}
+Property,GreenPropertyInformationStatement,Edm.Boolean,True,,,,False,,{}
+Property,GrossRevenue,Edm.Double,True,,50,17,False,,{}
+Property,HandicappedEquippedYN,Edm.Boolean,True,,,,False,,{}
+Property,HasDuplicateYN,Edm.Boolean,True,,,,False,,{}
+Property,HeatingExpenses,Edm.Double,True,,50,17,False,,{}
+Property,HeatingYN,Edm.Boolean,True,,,,False,,{}
+Property,HeatSource,Edm.String,True,,,,False,HeatSource,"{""@RESO.OData.Metadata.LookupName"": ""HeatSource""}"
+Property,HeatSourceMulti,Edm.String,True,,,,False,HeatSource,"{""@RESO.OData.Metadata.LookupName"": ""HeatSource""}"
+Property,HeatType,Edm.String,True,,,,False,HeatType,"{""@RESO.OData.Metadata.LookupName"": ""HeatType""}"
+Property,HeatTypeMulti,Edm.String,True,,,,False,HeatType,"{""@RESO.OData.Metadata.LookupName"": ""HeatType""}"
+Property,HoldoverDays,Edm.Int32,True,,100,0,False,,{}
+Property,HoursDaysOfOperation,Edm.String,True,,,,False,HoursDaysOfOperation,"{""@RESO.OData.Metadata.LookupName"": ""HoursDaysOfOperation""}"
+Property,HoursDaysOfOperationDescription,Edm.String,True,255,,,False,,{}
+Property,HSTApplication,Edm.String,True,,,,False,HSTApplication,"{""@RESO.OData.Metadata.LookupName"": ""HSTApplication""}"
+Property,ImportTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,Inclusions,Edm.String,True,1024,,,False,,{}
+Property,IndustrialArea,Edm.Double,True,,50,17,False,,{}
+Property,IndustrialAreaCode,Edm.String,True,,,,False,IndustrialAreaCode,"{""@RESO.OData.Metadata.LookupName"": ""IndustrialAreaCode""}"
+Property,InsuranceExpense,Edm.Double,True,,14,17,False,,{}
+Property,InteriorFeatures,Edm.String,True,,,,False,InteriorFeatures,"{""@RESO.OData.Metadata.LookupName"": ""InteriorFeatures""}"
+Property,InternetAddressDisplayYN,Edm.Boolean,True,,,,False,,{}
+Property,InternetEntireListingDisplayYN,Edm.Boolean,True,,,,False,,{}
+Property,IslandYN,Edm.Boolean,True,,,,False,,{}
+Property,KitchensAboveGrade,Edm.Int32,True,,50,0,False,,{}
+Property,KitchensBelowGrade,Edm.Int32,True,,50,0,False,,{}
+Property,KitchensTotal,Edm.Int32,True,,50,0,False,,{}
+Property,LandLeaseAmountFrequency,Edm.String,True,,,,False,FeeFrequency,"{""@RESO.OData.Metadata.LookupName"": ""FeeFrequency""}"
+Property,LandLeaseExpirationDate,Edm.Date,True,,,,False,,{}
+Property,LandLeaseYN,Edm.Boolean,True,,,,False,,{}
+Property,LandRegistryOffice,Edm.String,True,,,,False,LRO,"{""@RESO.OData.Metadata.LookupName"": ""LRO""}"
+Property,Latitude,Edm.Double,True,,12,17,False,,{}
+Property,LaundryFeatures,Edm.String,True,,,,False,LaundryFeatures,"{""@RESO.OData.Metadata.LookupName"": ""LaundryFeatures""}"
+Property,LaundryLevel,Edm.String,True,,,,False,LaundryLevel,"{""@RESO.OData.Metadata.LookupName"": ""LaundryLevel""}"
+Property,LeaseAgreementYN,Edm.Boolean,True,,,,False,,{}
+Property,LeaseAmount,Edm.Double,True,,14,17,False,,{}
+Property,LeasedConditionalEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,LeasedEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,LeasedLandFee,Edm.Double,True,,10,17,False,,{}
+Property,LeasedTerms,Edm.String,True,100,,,False,,{}
+Property,LeaseTerm,Edm.String,True,,,,False,LeaseTerm,"{""@RESO.OData.Metadata.LookupName"": ""LeaseTerm""}"
+Property,LeaseToOwnEquipment,Edm.String,True,,,,False,LeaseToOwnEquipment,"{""@RESO.OData.Metadata.LookupName"": ""LeaseToOwnEquipment""}"
+Property,LegalApartmentNumber,Edm.String,True,100,,,False,,{}
+Property,LegalStories,Edm.String,True,10,,,False,,{}
+Property,LinkProperty,Edm.String,True,100,,,False,,{}
+Property,LinkYN,Edm.Boolean,True,,,,False,,{}
+Property,LiquorLicenseYN,Edm.Boolean,True,,,,False,,{}
+Property,ListAgentAOR,Edm.String,True,,,,False,AOR,"{""@RESO.OData.Metadata.LookupName"": ""AOR""}"
+Property,ListAgentDirectPhone,Edm.String,True,16,,,False,,{}
+Property,ListAgentEmail,Edm.String,True,80,,,False,,{}
+Property,ListAgentFullName,Edm.String,True,150,,,False,,{}
+Property,ListAgentKey,Edm.String,True,255,,,False,,{}
+Property,ListAgentOfficePhone,Edm.String,True,16,,,False,,{}
+Property,ListAOR,Edm.String,True,,,,False,AOR,"{""@RESO.OData.Metadata.LookupName"": ""AOR""}"
+Property,ListingComments,Edm.String,True,100,,,False,,{}
+Property,ListingContractDate,Edm.Date,True,,,,False,,{}
+Property,ListingId,Edm.String,True,255,,,False,,{}
+Property,ListingKey,Edm.String,True,255,,,True,,{}
+Property,ListOfficeAOR,Edm.String,True,,,,False,AOR,"{""@RESO.OData.Metadata.LookupName"": ""AOR""}"
+Property,ListOfficeFax,Edm.String,True,16,,,False,,{}
+Property,ListOfficeKey,Edm.String,True,255,,,False,,{}
+Property,ListOfficeName,Edm.String,True,255,,,False,,{}
+Property,ListOfficePhone,Edm.String,True,16,,,False,,{}
+Property,ListPrice,Edm.Double,True,,14,17,False,,{}
+Property,ListPriceRebateAdjusted,Edm.Double,True,,14,17,False,,{}
+Property,ListPriceUnit,Edm.String,True,,,,False,ListPriceUnit,"{""@RESO.OData.Metadata.LookupName"": ""ListPriceUnit""}"
+Property,LivingAreaRange,Edm.String,True,,,,False,LivingAreaRange,"{""@RESO.OData.Metadata.LookupName"": ""LivingAreaRange""}"
+Property,LivingAreaSource,Edm.String,True,,,,False,AreaSource,"{""@RESO.OData.Metadata.LookupName"": ""AreaSource""}"
+Property,LivingAreaUnits,Edm.String,True,,,,False,AreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""AreaUnits""}"
+Property,LocalImprovements,Edm.Boolean,True,,,,False,,{}
+Property,LocalImprovementsComments,Edm.String,True,250,,,False,,{}
+Property,Locker,Edm.String,True,,,,False,Locker,"{""@RESO.OData.Metadata.LookupName"": ""Locker""}"
+Property,LockerLevel,Edm.String,True,100,,,False,,{}
+Property,LockerNumber,Edm.String,True,100,,,False,,{}
+Property,LockerUnit,Edm.String,True,100,,,False,,{}
+Property,Longitude,Edm.Double,True,,12,17,False,,{}
+Property,LotDepth,Edm.Double,True,,50,17,False,,{}
+Property,LotDimensionsSource,Edm.String,True,,,,False,LotDimensionsSource,"{""@RESO.OData.Metadata.LookupName"": ""LotDimensionsSource""}"
+Property,LotFeatures,Edm.String,True,,,,False,LotFeatures,"{""@RESO.OData.Metadata.LookupName"": ""LotFeatures""}"
+Property,LotIrregularities,Edm.String,True,100,,,False,,{}
+Property,LotShape,Edm.String,True,,,,False,LotShape,"{""@RESO.OData.Metadata.LookupName"": ""LotShape""}"
+Property,LotSizeArea,Edm.Double,True,,1024,17,False,,{}
+Property,LotSizeAreaUnits,Edm.String,True,30,,,False,,{}
+Property,LotSizeDimensions,Edm.String,True,150,,,False,,{}
+Property,LotSizeRangeAcres,Edm.String,True,,,,False,LotSizeRangeAcres,"{""@RESO.OData.Metadata.LookupName"": ""LotSizeRangeAcres""}"
+Property,LotSizeSource,Edm.String,True,,,,False,LotSizeSource,"{""@RESO.OData.Metadata.LookupName"": ""LotSizeSource""}"
+Property,LotSizeUnits,Edm.String,True,,,,False,LotSizeUnits,"{""@RESO.OData.Metadata.LookupName"": ""LotSizeUnits""}"
+Property,LotType,Edm.String,True,,,,False,LotType,"{""@RESO.OData.Metadata.LookupName"": ""LotType""}"
+Property,LotWidth,Edm.Double,True,,50,17,False,,{}
+Property,MainLevelBathrooms,Edm.Int32,True,,3,0,False,,{}
+Property,MainLevelBedrooms,Edm.Int32,True,,3,0,False,,{}
+Property,MainOfficeKey,Edm.String,True,255,,,False,,{}
+Property,MaintenanceExpense,Edm.Double,True,,14,17,False,,{}
+Property,MajorChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,MapColumn,Edm.Int32,True,,50,0,False,,{}
+Property,MapOldColumn,Edm.String,True,100,,,False,,{}
+Property,MapOldPage,Edm.String,True,100,,,False,,{}
+Property,MapOldRow,Edm.String,True,100,,,False,,{}
+Property,MapPage,Edm.String,True,100,,,False,,{}
+Property,MapRow,Edm.String,True,100,,,False,,{}
+Property,MapURL,Edm.String,True,8000,,,False,,{}
+Property,MaximumRentalMonthsTerm,Edm.Int32,True,,50,0,False,,{}
+Property,MediaChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,MediaListingKey,Edm.String,True,255,,,False,,{}
+Property,MinimumRentalTermMonths,Edm.Int32,True,,50,0,False,,{}
+Property,MLSAreaDistrictOldZone,Edm.String,True,100,,,False,,{}
+Property,MLSAreaDistrictToronto,Edm.String,True,100,,,False,,{}
+Property,MLSAreaMunicipalityDistrict,Edm.String,True,100,,,False,,{}
+Property,MlsStatus,Edm.String,True,,,,False,MlsStatus,"{""@RESO.OData.Metadata.LookupName"": ""MlsStatus""}"
+Property,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,MortgageComment,Edm.String,True,140,,,False,,{}
+Property,MUI,Edm.String,True,100,,,False,,{}
+Property,NetOperatingIncome,Edm.Double,True,,14,17,False,,{}
+Property,NewConstructionYN,Edm.Boolean,True,,,,False,,{}
+Property,NoARNAvailableYN,Edm.Boolean,True,,,,False,,{}
+Property,NoARNReason,Edm.String,True,,,,False,NoPINARNReason,"{""@RESO.OData.Metadata.LookupName"": ""NoPINARNReason""}"
+Property,NoPINAvailableYN,Edm.Boolean,True,,,,False,,{}
+Property,NoPINReason,Edm.String,True,,,,False,NoPINARNReason,"{""@RESO.OData.Metadata.LookupName"": ""NoPINARNReason""}"
+Property,NumberOfFullTimeEmployees,Edm.Int32,True,,10,0,False,,{}
+Property,NumberOfKitchens,Edm.String,True,100,,,False,,{}
+Property,NumberSharesPercent,Edm.String,True,25,,,False,,{}
+Property,OccupantType,Edm.String,True,,,,False,OccupantType,"{""@RESO.OData.Metadata.LookupName"": ""OccupantType""}"
+Property,OfferRemarks,Edm.String,True,500,,,False,,{}
+Property,OfficeApartmentArea,Edm.Double,True,,50,17,False,,{}
+Property,OfficeApartmentAreaUnit,Edm.String,True,,,,False,OfficeApartmentAreaUnit,"{""@RESO.OData.Metadata.LookupName"": ""OfficeApartmentAreaUnit""}"
+Property,OldPhotoInstructions,Edm.String,True,100,,,False,,{}
+Property,OpenHouseDate,Edm.Date,True,,,,False,,{}
+Property,OpenHouseEndTime,Edm.DateTimeOffset,True,,,,False,,{}
+Property,OpenHouseNotes,Edm.String,True,20,,,False,,{}
+Property,OpenHouseRemarks,Edm.String,True,500,,,False,,{}
+Property,OpenHouseStartTime,Edm.DateTimeOffset,True,,,,False,,{}
+Property,OperatingExpense,Edm.Double,True,,14,17,False,,{}
+Property,OriginalEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,OriginalListPrice,Edm.Double,True,,14,17,False,,{}
+Property,OriginalListPriceUnit,Edm.String,True,,,,False,OriginalListPriceUnit,"{""@RESO.OData.Metadata.LookupName"": ""OriginalListPriceUnit""}"
+Property,OriginatingSystemID,Edm.String,True,25,,,False,,{}
+Property,OriginatingSystemKey,Edm.String,True,255,,,False,,{}
+Property,OriginatingSystemName,Edm.String,True,255,,,False,,{}
+Property,OtherArea,Edm.Double,True,,999999,17,False,,{}
+Property,OtherAreaUnits,Edm.String,True,,,,False,AreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""AreaUnits""}"
+Property,OtherExpense,Edm.Double,True,,14,17,False,,{}
+Property,OtherStructures,Edm.String,True,,,,False,OtherStructures,"{""@RESO.OData.Metadata.LookupName"": ""OtherStructures""}"
+Property,OutOfAreaMunicipality,Edm.String,True,100,,,False,,{}
+Property,OutsideStorageYN,Edm.Boolean,True,,,,False,,{}
+Property,OwnerName,Edm.String,True,200,,,False,,{}
+Property,ParcelNumber,Edm.String,True,50,,,False,,{}
+Property,ParcelNumber2,Edm.Int32,True,,15,0,False,,{}
+Property,ParcelOfTiedLand,Edm.String,True,,,,False,ParcelOfTiedLand,"{""@RESO.OData.Metadata.LookupName"": ""ParcelOfTiedLand""}"
+Property,ParkingFeatures,Edm.String,True,,,,False,ParkingFeatures,"{""@RESO.OData.Metadata.LookupName"": ""ParkingFeatures""}"
+Property,ParkingLevelUnit1,Edm.String,True,100,,,False,,{}
+Property,ParkingLevelUnit2,Edm.String,True,100,,,False,,{}
+Property,ParkingMonthlyCost,Edm.Double,True,,50,17,False,,{}
+Property,ParkingSpaces,Edm.Int32,True,,50,0,False,,{}
+Property,ParkingSpot1,Edm.String,True,100,,,False,,{}
+Property,ParkingSpot2,Edm.String,True,100,,,False,,{}
+Property,ParkingTotal,Edm.Double,True,,14,17,False,,{}
+Property,ParkingType1,Edm.String,True,,,,False,ParkingType,"{""@RESO.OData.Metadata.LookupName"": ""ParkingType""}"
+Property,ParkingType2,Edm.String,True,,,,False,ParkingType,"{""@RESO.OData.Metadata.LookupName"": ""ParkingType""}"
+Property,PaymentFrequency,Edm.String,True,,,,False,PaymentFrequency,"{""@RESO.OData.Metadata.LookupName"": ""PaymentFrequency""}"
+Property,PaymentMethod,Edm.String,True,,,,False,PaymentMethod,"{""@RESO.OData.Metadata.LookupName"": ""PaymentMethod""}"
+Property,PercentBuilding,Edm.String,True,100,,,False,,{}
+Property,PercentListPrice,Edm.String,True,100,,,False,,{}
+Property,PercentRent,Edm.Double,True,,50,17,False,,{}
+Property,PermissionToContactListingBrokerToAdvertise,Edm.Boolean,True,,,,False,,{}
+Property,PetsAllowed,Edm.String,True,,,,False,PetsAllowed,"{""@RESO.OData.Metadata.LookupName"": ""PetsAllowed""}"
+Property,PhasedInTaxAssessedValue,Edm.Double,True,,12,17,False,,{}
+Property,PhotosChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,PictureYN,Edm.Boolean,True,,,,False,,{}
+Property,PoolFeatures,Edm.String,True,,,,False,PoolFeatures,"{""@RESO.OData.Metadata.LookupName"": ""PoolFeatures""}"
+Property,PortionLeaseComments,Edm.String,True,500,,,False,,{}
+Property,PortionPropertyLease,Edm.String,True,,,,False,PortionPropertyLease,"{""@RESO.OData.Metadata.LookupName"": ""PortionPropertyLease""}"
+Property,PossessionDate,Edm.Date,True,,,,False,,{}
+Property,PossessionDetails,Edm.String,True,100,,,False,,{}
+Property,PossessionType,Edm.String,True,,,,False,PossessionType,"{""@RESO.OData.Metadata.LookupName"": ""PossessionType""}"
+Property,PostalCode,Edm.String,True,10,,,False,,{}
+Property,PreviousListPrice,Edm.Double,True,,14,17,False,,{}
+Property,PriceChangeTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,PriorMlsStatus,Edm.String,True,,,,False,MlsStatus,"{""@RESO.OData.Metadata.LookupName"": ""MlsStatus""}"
+Property,PriorPriceCode,Edm.String,True,,,,False,PriorPriceCode,"{""@RESO.OData.Metadata.LookupName"": ""PriorPriceCode""}"
+Property,PriorPriceCodeStatus,Edm.String,True,,,,False,MlsStatus,"{""@RESO.OData.Metadata.LookupName"": ""MlsStatus""}"
+Property,PrivateEntranceYN,Edm.Boolean,True,,,,False,,{}
+Property,PrivateRemarks,Edm.String,True,4000,,,False,,{}
+Property,ProfessionalManagementExpense,Edm.Double,True,,14,17,False,,{}
+Property,PropertyAttachedYN,Edm.Boolean,True,,,,False,,{}
+Property,PropertyFeatures,Edm.String,True,,,,False,PropertyFeatures,"{""@RESO.OData.Metadata.LookupName"": ""PropertyFeatures""}"
+Property,PropertyManagementCompany,Edm.String,True,100,,,False,,{}
+Property,PropertySubType,Edm.String,True,,,,False,PropertySubType,"{""@RESO.OData.Metadata.LookupName"": ""PropertySubType""}"
+Property,PropertyType,Edm.String,True,,,,False,PropertyType,"{""@RESO.OData.Metadata.LookupName"": ""PropertyType""}"
+Property,PropertyUse,Edm.String,True,,,,False,PropertyUse,"{""@RESO.OData.Metadata.LookupName"": ""PropertyUse""}"
+Property,PublicRemarks,Edm.String,True,4000,,,False,,{}
+Property,PublicRemarksExtras,Edm.String,True,240,,,False,,{}
+Property,PurchaseContractDate,Edm.Date,True,,,,False,,{}
+Property,Rail,Edm.String,True,,,,False,Rail,"{""@RESO.OData.Metadata.LookupName"": ""Rail""}"
+Property,ReasonNoTaxesAssessed,Edm.String,True,,,,False,ReasonNoTaxesAssessed,"{""@RESO.OData.Metadata.LookupName"": ""ReasonNoTaxesAssessed""}"
+Property,RecreationRoomYN,Edm.Boolean,True,,,,False,,{}
+Property,ReferencesRequiredYN,Edm.Boolean,True,,,,False,,{}
+Property,RentalApplicationYN,Edm.Boolean,True,,,,False,,{}
+Property,RentalItems,Edm.String,True,250,,,False,,{}
+Property,RentalItemsMonthlyCost,Edm.String,True,250,,,False,,{}
+Property,RentIncludes,Edm.String,True,,,,False,RentIncludes,"{""@RESO.OData.Metadata.LookupName"": ""RentIncludes""}"
+Property,RetailArea,Edm.Double,True,,50,17,False,,{}
+Property,RetailAreaCode,Edm.String,True,,,,False,RetailAreaCode,"{""@RESO.OData.Metadata.LookupName"": ""RetailAreaCode""}"
+Property,RoadAccessFee,Edm.Double,True,,8,17,False,,{}
+Property,RollNumber,Edm.String,True,15,,,False,,{}
+Property,Roof,Edm.String,True,,,,False,Roof,"{""@RESO.OData.Metadata.LookupName"": ""Roof""}"
+Property,RoomHeight,Edm.Double,True,,14,17,False,,{}
+Property,RoomsAboveGrade,Edm.Int32,True,,4,0,False,,{}
+Property,RoomsBelowGrade,Edm.Int32,True,,4,0,False,,{}
+Property,RoomsTotal,Edm.Int32,True,,3,0,False,,{}
+Property,RoomType,Edm.String,True,,,,False,RoomType,"{""@RESO.OData.Metadata.LookupName"": ""RoomType""}"
+Property,RuralUtilities,Edm.String,True,,,,False,RuralUtilities,"{""@RESO.OData.Metadata.LookupName"": ""RuralUtilities""}"
+Property,SalesBrochureUrl,Edm.String,True,255,,,False,,{}
+Property,SaunaYN,Edm.Boolean,True,,,,False,,{}
+Property,SeasonalDwelling,Edm.Boolean,True,,,,False,,{}
+Property,SeatingCapacity,Edm.Int32,True,,9999,0,False,,{}
+Property,SecurityFeatures,Edm.String,True,,,,False,SecurityFeatures,"{""@RESO.OData.Metadata.LookupName"": ""SecurityFeatures""}"
+Property,SeniorCommunityYN,Edm.Boolean,True,,,,False,,{}
+Property,Sewage,Edm.String,True,,,,False,Sewage,"{""@RESO.OData.Metadata.LookupName"": ""Sewage""}"
+Property,Sewer,Edm.String,True,,,,False,Sewer,"{""@RESO.OData.Metadata.LookupName"": ""Sewer""}"
+Property,SewerYNA,Edm.String,True,,,,False,YesNoAvailable,"{""@RESO.OData.Metadata.LookupName"": ""YesNoAvailable""}"
+Property,Shoreline,Edm.String,True,,,,False,Shoreline,"{""@RESO.OData.Metadata.LookupName"": ""Shoreline""}"
+Property,ShorelineAllowance,Edm.String,True,,,,False,ShorelineAllowance,"{""@RESO.OData.Metadata.LookupName"": ""ShorelineAllowance""}"
+Property,ShorelineExposure,Edm.String,True,,,,False,ShorelineExposure,"{""@RESO.OData.Metadata.LookupName"": ""ShorelineExposure""}"
+Property,ShorelineExposureMulti,Edm.String,True,,,,False,ShorelineExposure,"{""@RESO.OData.Metadata.LookupName"": ""ShorelineExposure""}"
+Property,ShowingAppointments,Edm.String,True,250,,,False,,{}
+Property,ShowingRequirements,Edm.String,True,,,,False,ShowingRequirements,"{""@RESO.OData.Metadata.LookupName"": ""ShowingRequirements""}"
+Property,SignOnPropertyYN,Edm.Boolean,True,,,,False,,{}
+Property,SoilTest,Edm.String,True,,,,False,SoilTest,"{""@RESO.OData.Metadata.LookupName"": ""SoilTest""}"
+Property,SoilType,Edm.String,True,,,,False,SoilType,"{""@RESO.OData.Metadata.LookupName"": ""SoilType""}"
+Property,SoldArea,Edm.String,True,100,,,False,,{}
+Property,SoldAreaCode,Edm.String,True,,,,False,SoldAreaCode,"{""@RESO.OData.Metadata.LookupName"": ""SoldAreaCode""}"
+Property,SoldAreaUnits,Edm.String,True,,,,False,SoldAreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""SoldAreaUnits""}"
+Property,SoldAreaUnitsHold,Edm.String,True,,,,False,SoldAreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""SoldAreaUnits""}"
+Property,SoldConditionalEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,SoldEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,SoundBiteUrl,Edm.String,True,100,,,False,,{}
+Property,SourceSystemID,Edm.String,True,25,,,False,,{}
+Property,SourceSystemName,Edm.String,True,255,,,False,,{}
+Property,SpaYN,Edm.Boolean,True,,,,False,,{}
+Property,SpecialDesignation,Edm.String,True,,,,False,SpecialDesignation,"{""@RESO.OData.Metadata.LookupName"": ""SpecialDesignation""}"
+Property,SquareFootSource,Edm.String,True,150,,,False,,{}
+Property,SquashRacquet,Edm.String,True,,,,False,SquashRacquet,"{""@RESO.OData.Metadata.LookupName"": ""SquashRacquet""}"
+Property,StaffComments,Edm.String,True,100,,,False,,{}
+Property,StandardStatus,Edm.String,True,,,,False,StandardStatus,"{""@RESO.OData.Metadata.LookupName"": ""StandardStatus""}"
+Property,StateOrProvince,Edm.String,True,,,,False,StateOrProvince,"{""@RESO.OData.Metadata.LookupName"": ""StateOrProvince""}"
+Property,StatisCauseInternal,Edm.String,True,100,,,False,,{}
+Property,Status_aur,Edm.String,True,100,,,False,,{}
+Property,StatusCertificateYN,Edm.Boolean,True,,,,False,,{}
+Property,StreetDirPrefix,Edm.String,True,,,,False,StreetDirection,"{""@RESO.OData.Metadata.LookupName"": ""StreetDirection""}"
+Property,StreetDirSuffix,Edm.String,True,,,,False,StreetDirection,"{""@RESO.OData.Metadata.LookupName"": ""StreetDirection""}"
+Property,StreetName,Edm.String,True,50,,,False,,{}
+Property,StreetNumber,Edm.String,True,25,,,False,,{}
+Property,StreetSuffix,Edm.String,True,,,,False,StreetSuffix,"{""@RESO.OData.Metadata.LookupName"": ""StreetSuffix""}"
+Property,StreetSuffixCode,Edm.String,True,100,,,False,,{}
+Property,StructureType,Edm.String,True,,,,False,StructureType,"{""@RESO.OData.Metadata.LookupName"": ""StructureType""}"
+Property,SurveyAvailableYN,Edm.Boolean,True,,,,False,,{}
+Property,SurveyType,Edm.String,True,,,,False,SurveyType,"{""@RESO.OData.Metadata.LookupName"": ""SurveyType""}"
+Property,SurveyYear,Edm.Int32,True,,4,0,False,,{}
+Property,SuspendedDate,Edm.Date,True,,,,False,,{}
+Property,SuspendedEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,SystemModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,SystemRemarks,Edm.String,True,10000,,,False,,{}
+Property,TaxAnnualAmount,Edm.Double,True,,14,17,False,,{}
+Property,TaxAssessedValue,Edm.Int32,True,,14,0,False,,{}
+Property,TaxBookNumber,Edm.String,True,25,,,False,,{}
+Property,TaxesAssessedYN,Edm.Boolean,True,,,,False,,{}
+Property,TaxesExpense,Edm.Double,True,,50,17,False,,{}
+Property,TaxLegalDescription,Edm.String,True,6000,,,False,,{}
+Property,TaxType,Edm.String,True,,,,False,TaxType,"{""@RESO.OData.Metadata.LookupName"": ""TaxType""}"
+Property,TaxYear,Edm.Int32,True,,4,0,False,,{}
+Property,TelephoneYNA,Edm.String,True,,,,False,YesNoAvailable,"{""@RESO.OData.Metadata.LookupName"": ""YesNoAvailable""}"
+Property,TerminatedDate,Edm.Date,True,,,,False,,{}
+Property,TerminatedEntryTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Property,TestListing,Edm.Boolean,True,,,,False,,{}
+Property,TimestampSQL,Edm.DateTimeOffset,True,,,,False,,{}
+Property,TMI,Edm.String,True,100,,,False,,{}
+Property,Topography,Edm.String,True,,,,False,Topography,"{""@RESO.OData.Metadata.LookupName"": ""Topography""}"
+Property,TotalExpenses,Edm.String,True,100,,,False,,{}
+Property,TotalUnfinishedArea,Edm.Double,True,,13,17,False,,{}
+Property,TotalUnfinishedAreaUnits,Edm.String,True,,,,False,AreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""AreaUnits""}"
+Property,Town,Edm.String,True,100,,,False,,{}
+Property,TrailerParkingSpots,Edm.Int32,True,,50,0,False,,{}
+Property,TransactionBrokerCompensation,Edm.String,True,50,,,False,,{}
+Property,TransactionType,Edm.String,True,,,,False,TransactionType,"{""@RESO.OData.Metadata.LookupName"": ""TransactionType""}"
+Property,TruckLevelShippingDoors,Edm.Int32,True,,3,0,False,,{}
+Property,TruckLevelShippingDoorsHeightFeet,Edm.Int32,True,,3,0,False,,{}
+Property,TruckLevelShippingDoorsHeightInches,Edm.Int32,True,,3,0,False,,{}
+Property,TruckLevelShippingDoorsWidthFeet,Edm.Int32,True,,3,0,False,,{}
+Property,TruckLevelShippingDoorsWidthInches,Edm.Int32,True,,3,0,False,,{}
+Property,UFFI,Edm.String,True,,,,False,UFFI,"{""@RESO.OData.Metadata.LookupName"": ""UFFI""}"
+Property,UnavailableDate,Edm.Date,True,,,,False,,{}
+Property,UnderContract,Edm.String,True,,,,False,UnderContract,"{""@RESO.OData.Metadata.LookupName"": ""UnderContract""}"
+Property,UnitNumber,Edm.String,True,25,,,False,,{}
+Property,UnparsedAddress,Edm.String,True,255,,,False,,{}
+Property,Utilities,Edm.String,True,,,,False,Utilities,"{""@RESO.OData.Metadata.LookupName"": ""Utilities""}"
+Property,VacancyAllowance,Edm.Int32,True,,9,0,False,,{}
+Property,VacantLandCondoFee,Edm.Double,True,,8,17,False,,{}
+Property,VacantLandCondoYN,Edm.Boolean,True,,,,False,,{}
+Property,VendorPropertyInfoStatement,Edm.Boolean,True,,,,False,,{}
+Property,View,Edm.String,True,,,,False,View,"{""@RESO.OData.Metadata.LookupName"": ""View""}"
+Property,VirtualTourFlagYN,Edm.Boolean,True,,,,False,,{}
+Property,VirtualTourURLBranded,Edm.String,True,8000,,,False,,{}
+Property,VirtualTourURLBranded2,Edm.String,True,255,,,False,,{}
+Property,VirtualTourURLUnbranded,Edm.String,True,8000,,,False,,{}
+Property,VirtualTourURLUnbranded2,Edm.String,True,255,,,False,,{}
+Property,Volts,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType1,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType1Level,Edm.String,True,,,,False,WashroomsType,"{""@RESO.OData.Metadata.LookupName"": ""WashroomsType""}"
+Property,WashroomsType1Pcs,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType2,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType2Level,Edm.String,True,,,,False,WashroomsType,"{""@RESO.OData.Metadata.LookupName"": ""WashroomsType""}"
+Property,WashroomsType2Pcs,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType3,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType3Level,Edm.String,True,,,,False,WashroomsType,"{""@RESO.OData.Metadata.LookupName"": ""WashroomsType""}"
+Property,WashroomsType3Pcs,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType4,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType4Level,Edm.String,True,,,,False,WashroomsType,"{""@RESO.OData.Metadata.LookupName"": ""WashroomsType""}"
+Property,WashroomsType4Pcs,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType5,Edm.Int32,True,,50,0,False,,{}
+Property,WashroomsType5Level,Edm.String,True,,,,False,WashroomsType,"{""@RESO.OData.Metadata.LookupName"": ""WashroomsType""}"
+Property,WashroomsType5Pcs,Edm.Int32,True,,50,0,False,,{}
+Property,Water,Edm.String,True,,,,False,Water,"{""@RESO.OData.Metadata.LookupName"": ""Water""}"
+Property,WaterBodyName,Edm.String,True,50,,,False,,{}
+Property,WaterBodyType,Edm.String,True,,,,False,WaterBodyType,"{""@RESO.OData.Metadata.LookupName"": ""WaterBodyType""}"
+Property,WaterDeliveryFeature,Edm.String,True,,,,False,WaterDeliveryFeature,"{""@RESO.OData.Metadata.LookupName"": ""WaterDeliveryFeature""}"
+Property,WaterExpense,Edm.Double,True,,50,17,False,,{}
+Property,Waterfront,Edm.String,True,,,,False,Waterfront,"{""@RESO.OData.Metadata.LookupName"": ""Waterfront""}"
+Property,WaterfrontAccessory,Edm.String,True,,,,False,WaterfrontAccessory,"{""@RESO.OData.Metadata.LookupName"": ""WaterfrontAccessory""}"
+Property,WaterFrontage,Edm.Double,True,,1000,17,False,,{}
+Property,WaterFrontageFt,Edm.String,True,100,,,False,,{}
+Property,WaterFrontageUnits,Edm.String,True,,,,False,LinearUnits,"{""@RESO.OData.Metadata.LookupName"": ""LinearUnits""}"
+Property,WaterfrontFeatures,Edm.String,True,,,,False,WaterfrontFeatures,"{""@RESO.OData.Metadata.LookupName"": ""WaterfrontFeatures""}"
+Property,WaterfrontYN,Edm.Boolean,True,,,,False,,{}
+Property,WaterMeterYN,Edm.Boolean,True,,,,False,,{}
+Property,WaterSource,Edm.String,True,,,,False,WaterSource,"{""@RESO.OData.Metadata.LookupName"": ""WaterSource""}"
+Property,WaterView,Edm.String,True,,,,False,WaterView,"{""@RESO.OData.Metadata.LookupName"": ""WaterView""}"
+Property,WaterYNA,Edm.String,True,,,,False,YesNoAvailable,"{""@RESO.OData.Metadata.LookupName"": ""YesNoAvailable""}"
+Property,WellCapacity,Edm.Double,True,,14,17,False,,{}
+Property,WellCapacityUnits,Edm.String,True,,,,False,CapacityUnits,"{""@RESO.OData.Metadata.LookupName"": ""CapacityUnits""}"
+Property,WellDepth,Edm.Double,True,,14,17,False,,{}
+Property,WellDepthUnits,Edm.String,True,,,,False,LinearUnits,"{""@RESO.OData.Metadata.LookupName"": ""LinearUnits""}"
+Property,Winterized,Edm.String,True,,,,False,Winterized,"{""@RESO.OData.Metadata.LookupName"": ""Winterized""}"
+Property,Year1LeasePrice,Edm.String,True,100,,,False,,{}
+Property,Year1LeasePriceHold,Edm.String,True,100,,,False,,{}
+Property,Year2LeasePrice,Edm.String,True,100,,,False,,{}
+Property,Year2LeasePriceHold,Edm.String,True,100,,,False,,{}
+Property,Year3LeasePrice,Edm.String,True,100,,,False,,{}
+Property,Year3LeasePriceHold,Edm.String,True,100,,,False,,{}
+Property,Year4LeasePrice,Edm.String,True,100,,,False,,{}
+Property,Year4LeasePriceHold,Edm.String,True,100,,,False,,{}
+Property,Year5LeasePrice,Edm.String,True,100,,,False,,{}
+Property,Year5LeasePriceHold,Edm.String,True,100,,,False,,{}
+Property,YearBuilt,Edm.Int32,True,,4,0,False,,{}
+Property,YearBuiltSource,Edm.String,True,,,,False,YearBuiltSource,"{""@RESO.OData.Metadata.LookupName"": ""YearBuiltSource""}"
+Property,YearExpenses,Edm.Int32,True,,100,0,False,,{}
+Property,Zoning,Edm.String,True,100,,,False,,{}
+Property,ZoningDesignation,Edm.String,True,100,,,False,,{}
+Property,Rooms,us.ampre.webapi.PropertyRooms,True,,,,False,,{}
+Property,Media,us.ampre.webapi.Media,True,,,,False,,{}
+Property,OpenHouses,us.ampre.webapi.OpenHouse,True,,,,False,,{}
+PropertyLandmark,ClosestLatitude,Edm.Double,True,,14,17,False,,{}
+PropertyLandmark,ClosestLongitude,Edm.Double,True,,14,17,False,,{}
+PropertyLandmark,Distance,Edm.Double,True,,14,17,False,,{}
+PropertyLandmark,DistanceUnits,Edm.String,True,,,,False,LinearUnits,"{""@RESO.OData.Metadata.LookupName"": ""LinearUnits""}"
+PropertyLandmark,LandmarkKey,Edm.String,True,255,,,True,,{}
+PropertyLandmark,LandmarkName,Edm.String,True,100,,,False,,{}
+PropertyLandmark,LandmarkType,Edm.String,True,,,,False,LandmarkType,"{""@RESO.OData.Metadata.LookupName"": ""LandmarkType""}"
+PropertyLandmark,ListingId,Edm.String,True,255,,,False,,{}
+PropertyLandmark,ListingKey,Edm.String,True,255,,,False,,{}
+PropertyLandmark,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+PropertyRooms,ListingID,Edm.String,True,255,,,False,,{}
+PropertyRooms,ListingKey,Edm.String,True,255,,,False,,{}
+PropertyRooms,ListingMUI,Edm.String,True,100,,,False,,{}
+PropertyRooms,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+PropertyRooms,Order,Edm.Int32,True,,4,0,False,,{}
+PropertyRooms,RoomArea,Edm.Double,True,,14,17,False,,{}
+PropertyRooms,RoomAreaSource,Edm.String,True,,,,False,AreaSource,"{""@RESO.OData.Metadata.LookupName"": ""AreaSource""}"
+PropertyRooms,RoomAreaUnits,Edm.String,True,,,,False,AreaUnits,"{""@RESO.OData.Metadata.LookupName"": ""AreaUnits""}"
+PropertyRooms,RoomDescription,Edm.String,True,1024,,,False,,{}
+PropertyRooms,RoomDimensions,Edm.String,True,50,,,False,,{}
+PropertyRooms,RoomFeature1,Edm.String,True,,,,False,InteriorOrRoomFeatures,"{""@RESO.OData.Metadata.LookupName"": ""InteriorOrRoomFeatures""}"
+PropertyRooms,RoomFeature2,Edm.String,True,,,,False,InteriorOrRoomFeatures,"{""@RESO.OData.Metadata.LookupName"": ""InteriorOrRoomFeatures""}"
+PropertyRooms,RoomFeature3,Edm.String,True,,,,False,InteriorOrRoomFeatures,"{""@RESO.OData.Metadata.LookupName"": ""InteriorOrRoomFeatures""}"
+PropertyRooms,RoomFeatures,Edm.String,True,,,,False,InteriorOrRoomFeatures,"{""@RESO.OData.Metadata.LookupName"": ""InteriorOrRoomFeatures""}"
+PropertyRooms,RoomHeight,Edm.Double,True,,14,17,False,,{}
+PropertyRooms,RoomHeightCm,Edm.Int32,True,,14,0,False,,{}
+PropertyRooms,RoomHeightIn,Edm.Int32,True,,14,0,False,,{}
+PropertyRooms,RoomKey,Edm.String,True,255,,,True,,{}
+PropertyRooms,RoomLength,Edm.Double,True,,14,17,False,,{}
+PropertyRooms,RoomLengthCm,Edm.Int32,True,,14,0,False,,{}
+PropertyRooms,RoomLengthIn,Edm.Int32,True,,14,0,False,,{}
+PropertyRooms,RoomLengthWidthSource,Edm.String,True,,,,False,RoomLengthWidthSource,"{""@RESO.OData.Metadata.LookupName"": ""RoomLengthWidthSource""}"
+PropertyRooms,RoomLengthWidthUnits,Edm.String,True,,,,False,LinearUnits,"{""@RESO.OData.Metadata.LookupName"": ""LinearUnits""}"
+PropertyRooms,RoomLevel,Edm.String,True,,,,False,RoomLevel,"{""@RESO.OData.Metadata.LookupName"": ""RoomLevel""}"
+PropertyRooms,RoomStatus,Edm.String,True,,,,False,RoomStatus,"{""@RESO.OData.Metadata.LookupName"": ""RoomStatus""}"
+PropertyRooms,RoomType,Edm.String,True,,,,False,RoomType,"{""@RESO.OData.Metadata.LookupName"": ""RoomType""}"
+PropertyRooms,RoomWidth,Edm.Double,True,,14,17,False,,{}
+PropertyRooms,RoomWidthCm,Edm.Int32,True,,14,0,False,,{}
+PropertyRooms,RoomWidthIn,Edm.Int32,True,,14,0,False,,{}
+PropertyRooms,Property,us.ampre.webapi.Property,True,,,,False,,{}
+Queue,ClassName,Edm.String,True,,,,False,PropertyType,"{""@RESO.OData.Metadata.LookupName"": ""PropertyType""}"
+Queue,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+Queue,OriginatingSystemID,Edm.String,True,25,,,False,,{}
+Queue,OriginatingSystemName,Edm.String,True,255,,,False,,{}
+Queue,OriginatingSystemQueueKey,Edm.String,True,255,,,False,,{}
+Queue,QueueTransactionKey,Edm.String,True,255,,,True,,{}
+Queue,QueueTransactionType,Edm.String,True,,,,False,QueueTransactionType,"{""@RESO.OData.Metadata.LookupName"": ""QueueTransactionType""}"
+Queue,ResourceName,Edm.String,True,,,,False,ResourceName,"{""@RESO.OData.Metadata.LookupName"": ""ResourceName""}"
+Queue,ResourceRecordKey,Edm.String,True,255,,,False,,{}
+Queue,SourceSystemID,Edm.String,True,25,,,False,,{}
+Queue,SourceSystemName,Edm.String,True,255,,,False,,{}
+Queue,SourceSystemQueueKey,Edm.String,True,255,,,False,,{}
+RelatedLookup,LookupKey,Edm.String,True,100,,,False,,{}
+RelatedLookup,RelatedLookupKey,Edm.String,True,100,,,True,,{}
+RelatedLookup,ModificationTimestamp,Edm.DateTimeOffset,True,,,,False,,{}
+VisualAttribute,CreateDate,Edm.DateTimeOffset,True,,,,False,,{}
+VisualAttribute,Id,Edm.Int32,True,,100,0,True,,{}
+VisualAttribute,ListingKey,Edm.String,True,100,,,False,,{}
+VisualAttribute,MediaKey,Edm.String,True,100,,,False,,{}
+VisualAttribute,ModifyDate,Edm.DateTimeOffset,True,,,,False,,{}
+VisualAttribute,ProcessedJson,Edm.String,True,16000,,,False,,{}
+VisualAttribute,RoomKey,Edm.String,True,100,,,False,,{}
+VisualAttribute,VisualJson,Edm.String,True,16000,,,False,,{}

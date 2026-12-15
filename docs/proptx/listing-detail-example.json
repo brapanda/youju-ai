@@ -1,0 +1,159 @@
+{
+  "listingId": "TEST-MLS-001",
+  "garage": "Underground",
+  "parkingTotal": 1.0,
+  "officeName": "Fixture Office",
+  "id": "00000000-0000-4000-8000-000000000001",
+  "access": "public",
+  "transaction": "sale",
+  "price": {
+    "amount": "650000.00",
+    "currency": "CAD",
+    "period": null
+  },
+  "address": "1 Fixture Lane",
+  "municipality": null,
+  "community": null,
+  "bedrooms": 2.0,
+  "bathrooms": 1.0,
+  "garageSpaces": 2,
+  "parkingSpaces": 0,
+  "status": "Sold",
+  "propertyType": {
+    "id": "pt-condo-apartment",
+    "label": {
+      "zh": null,
+      "en": "Condo Apartment"
+    }
+  },
+  "category": "Condo",
+  "photos": [],
+  "location": {
+    "latitude": 43.65,
+    "longitude": -79.38
+  },
+  "source": {
+    "provider": "test-only-fixture",
+    "asOf": "2026-12-06T11:10:48.465377-05:00",
+    "referenceUrl": null
+  },
+  "description": null,
+  "ampProperty": {
+    "AssociationFeeIncludes": [
+      "Heat Included",
+      "Water Included"
+    ],
+    "ApproximateAge": "6-10",
+    "ArchitecturalStyle": [
+      "Apartment"
+    ],
+    "AssociationFee": 525.5,
+    "AssociationAmenities": [
+      "Concierge",
+      "Gym"
+    ],
+    "Basement": [
+      "None"
+    ],
+    "BuildingName": "Fixture Building",
+    "City": "Toronto",
+    "CityRegion": "Fixture District",
+    "CloseDate": "2026-11-12",
+    "ClosePrice": 640500.0,
+    "ConstructionMaterials": [
+      "Brick"
+    ],
+    "Cooling": [
+      "Central Air"
+    ],
+    "CrossStreet": "Fixture Lane / Sample Street",
+    "DaysOnMarket": 14,
+    "Directions": "Sample directions",
+    "GarageType": "Underground",
+    "ParkingFeatures": [
+      "Private"
+    ],
+    "ParkingType1": "Owned",
+    "VirtualTourFlagYN": true,
+    "VirtualTourURLBranded": "https://example.invalid/tour/branded",
+    "VirtualTourURLUnbranded": "https://example.invalid/tour/unbranded",
+    "HeatSourceMulti": [
+      "Gas"
+    ],
+    "HeatTypeMulti": [
+      "Forced Air"
+    ],
+    "Inclusions": "Sample appliances",
+    "KitchensAboveGrade": 1,
+    "LegalStories": "3",
+    "ListingContractDate": "2026-10-29",
+    "ListingId": "TEST-MLS-001",
+    "ListOfficeName": "Fixture Office",
+    "LivingAreaRange": "700-799",
+    "Locker": "Owned",
+    "ParkingSpaces": 0,
+    "ParkingTotal": 1.0,
+    "PetsAllowed": [
+      "Restricted"
+    ],
+    "PropertyFeatures": [
+      "Park"
+    ],
+    "PropertyManagementCompany": "Test Management",
+    "PropertySubType": "Condo Apartment",
+    "TaxAnnualAmount": 2150.75,
+    "TaxYear": 2025,
+    "View": [
+      "Park/Greenbelt"
+    ],
+    "BathroomsTotalInteger": 1,
+    "BedroomsAboveGrade": 2,
+    "BedroomsBelowGrade": 0,
+    "BedroomsTotal": 2,
+    "GarageParkingSpaces": "2",
+    "LotDepth": 0.0,
+    "OccupantType": "Owner",
+    "PossessionDate": "2027-01-29",
+    "LinkYN": false,
+    "RoomsTotal": 4,
+    "Roof": [
+      "Metal"
+    ]
+  },
+  "rooms": [
+    {
+      "RoomKey": "fixture-room-0",
+      "Order": 0,
+      "RoomType": "Living Room",
+      "RoomStatus": "Active",
+      "RoomLevel": "Main",
+      "RoomDimensions": "4.2 x 3.5",
+      "RoomDescription": "Synthetic room description.",
+      "RoomLength": 4.2,
+      "RoomWidth": 3.5,
+      "RoomLengthWidthUnits": "Meters",
+      "RoomArea": 14.7,
+      "RoomAreaUnits": "Square Meters",
+      "RoomFeatures": [
+        "Hardwood Floor"
+      ]
+    },
+    {
+      "RoomKey": "fixture-room-1",
+      "Order": 1,
+      "RoomType": "Living Room",
+      "RoomStatus": "Active",
+      "RoomLevel": "Main",
+      "RoomDimensions": "4.2 x 3.5",
+      "RoomDescription": "Synthetic room description.",
+      "RoomLength": 4.2,
+      "RoomWidth": 3.5,
+      "RoomLengthWidthUnits": "Meters",
+      "RoomArea": 14.7,
+      "RoomAreaUnits": "Square Meters",
+      "RoomFeatures": [
+        "Hardwood Floor"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Share Codex Handoff Files
+Comment=Serve a safe contract zip for the Windows Codex frontend session
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./share_codex_files.sh; exec bash'
+Terminal=true
+Categories=Utility;

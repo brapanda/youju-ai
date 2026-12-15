@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Setup Youju AI Test DB
+Comment=Refresh Lookups and create the isolated test database
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./deploy/setup_everything_once.sh; exec bash'
+Terminal=true
+Categories=Utility;

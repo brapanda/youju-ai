@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Probe AMP Sample Filters
+Comment=Read-only check of Markham/Toronto and status filters on AMP
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc "cd /home/dell/youju-ai-backend-dev && ./probe_sample_filters.sh; exec bash"
+Terminal=true
+Categories=Development;

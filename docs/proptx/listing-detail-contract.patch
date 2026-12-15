@@ -1,0 +1,44 @@
+--- a/contracts/openapi.yaml
++++ b/contracts/openapi.yaml
+@@ -3149,6 +3149,41 @@
+               $ref: "#/components/schemas/LocalizedText"
+             -
+               type: "null"
++        publicRemarks:
++          type: ["string", "null"]
++          description: "经授权公开的 PublicRemarks 原文，不推断语言；不含经纪或私有备注。"
++        maintenanceFee:
++          description: "公寓/业主协会管理费（AssociationFee），不是维修支出或租金。金额未知时为 null，不推定币种或按月收取。"
++          anyOf:
++            - type: "null"
++            - type: "object"
++              additionalProperties: false
++              required: [amount, currency, frequency, includes]
++              properties:
++                amount:
++                  $ref: "#/components/schemas/DecimalAmount"
++                currency:
++                  type: ["string", "null"]
++                  pattern: "^[A-Z]{3}$"
++                frequency:
++                  type: ["string", "null"]
++                includes:
++                  type: ["array", "null"]
++                  items: {type: "string"}
++        parkingFeatures:
++          type: ["array", "null"]
++          items: {type: "string"}
++          description: "供应商 ParkingFeatures；不包含具体车位编号。"
++        garageType:
++          type: ["string", "null"]
++        amenities:
++          type: ["array", "null"]
++          items: {type: "string"}
++          description: "楼宇/协会设施 AssociationAmenities；未知为 null，空列表表示来源明确返回空列表。"
++        rentIncludes:
++          type: ["array", "null"]
++          items: {type: "string"}
++          description: "仅出租：租金已包含项目 RentIncludes，与楼宇设施及管理费包含项独立。买卖或未知为 null。"
+       required:
+         - "id"
+         - "access"

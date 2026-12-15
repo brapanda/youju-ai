@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Download Youju Sample Listings
+Comment=Export Markham/Toronto AMP listings and images into the isolated test DB
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc "cd /home/dell/youju-ai-backend-dev && ./download_sample_batch.sh; exec bash"
+Terminal=true
+Categories=Development;

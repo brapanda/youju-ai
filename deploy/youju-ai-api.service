@@ -1,0 +1,16 @@
+[Unit]
+Description=Youju AI FastAPI service
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=dell
+Group=dell
+WorkingDirectory=/home/dell/youju-ai-backend-dev
+EnvironmentFile=/etc/youju-ai/youju.env
+ExecStart=/home/dell/youju-ai-backend-dev/.venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port 5010
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

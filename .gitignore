@@ -1,0 +1,14 @@
+# Local runtime artifacts (never commit secrets or downloaded data)
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+storage-test/
+storage/
+test-media-tls/
+*.log
+*.pid
+.env
+.env.*
+!.env.example
+!.env.test.example

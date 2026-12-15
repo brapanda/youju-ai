@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Debug Youju Test Search
+Comment=Write a redacted diagnostic report for /v1/listings/search
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./debug_test_search.sh; exec bash'
+Terminal=true
+Categories=Utility;

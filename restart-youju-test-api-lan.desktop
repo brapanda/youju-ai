@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Restart Youju Test API (LAN)
+Comment=Restart the 5011 test API so Windows Codex can reach it
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./restart_test_api_lan.sh; exec bash'
+Terminal=true
+Categories=Utility;

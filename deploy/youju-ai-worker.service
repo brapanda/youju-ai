@@ -1,0 +1,16 @@
+[Unit]
+Description=Youju AI sync and image worker
+After=network.target postgresql.service
+
+[Service]
+Type=simple
+User=dell
+Group=dell
+WorkingDirectory=/home/dell/youju-ai-backend-dev
+EnvironmentFile=/etc/youju-ai/youju.env
+ExecStart=/home/dell/youju-ai-backend-dev/.venv/bin/python -m worker.main
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

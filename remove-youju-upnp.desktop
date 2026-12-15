@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Remove Youju Test Port Forwards
+Comment=Remove the temporary 8123 and 5011 UPnP mappings
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./remove_upnp_ports.sh; exec bash'
+Terminal=true
+Categories=Utility;

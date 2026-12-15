@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Start Youju AI Test API
+Comment=Start FastAPI on 127.0.0.1:5011 against youju_ai_test
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./deploy/run_api_test.sh; exec bash'
+Terminal=true
+Categories=Utility;

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Start Youju Test Media HTTPS (5443)
+Comment=Serve downloaded test photos over https:// for the contract Photo.url
+Path=/home/dell/youju-ai-backend-dev
+Exec=/bin/bash -lc 'cd "/home/dell/youju-ai-backend-dev" && ./restart_test_media_https.sh; exec bash'
+Terminal=true
+Categories=Utility;
